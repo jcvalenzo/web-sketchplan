@@ -46,6 +46,13 @@ Elige una herramienta en el panel de la derecha (abajo en pantallas angostas):
 
 Los atajos no se activan mientras escribes en un campo.
 
+### Zoom y desplazamiento
+
+- **Zoom**: rueda del mouse o pellizco (dos dedos o trackpad), centrado en el puntero.
+- **Desplazar**: arrastra con el botón central, mantén `Espacio` y arrastra, o arrastra con dos dedos.
+- **Ajustar a pantalla**: botón de la esquina inferior derecha del lienzo; muestra todo el dibujo.
+- Las líneas y textos mantienen su grosor y tamaño en pantalla con cualquier zoom.
+
 ### Medidas y escala
 
 - Selecciona una línea y escribe su medida (m o cm). La primera medida fija la **escala**
@@ -82,5 +89,4 @@ Los atajos no se activan mientras escribes en un campo.
 - Medición por Bluetooth.
 - Ángulos distintos de 0°, 45° y 90° al enderezar.
 - Mover elementos o puntos a mano, y unir un trazo nuevo con líneas existentes.
-- Zoom y desplazamiento del lienzo.
 - Atajos para deshacer/rehacer (Ctrl+Z) o borrar con la tecla Supr.

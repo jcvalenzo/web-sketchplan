@@ -117,3 +117,6 @@ circle.hit { fill: none; }
 .free-text { fill: var(--color-text); cursor: pointer; }
 .free-text.selected { fill: var(--color-selected); font-weight: bold; }
 .canvas.tool-erase .hit, .canvas.tool-erase .free-text { cursor: not-allowed; }
+.canvas-wrap { position: relative; flex: 1; display: flex; min-width: 0; min-height: 0; }
+.canvas.panning { cursor: grab; }
+.ui.icon.button.fit-button { position: absolute; right: var(--space-2); bottom: var(--space-2); margin: 0; min-width: var(--touch-size); min-height: var(--touch-size); }
