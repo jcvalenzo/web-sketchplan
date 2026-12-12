@@ -1,12 +1,15 @@
 # SketchPlan
 
 App web personal para dibujar planos a mano alzada, ponerles medidas y enderezarlos.
-Solo frontend: React + TypeScript + Vite, dibujo en SVG y estilos con
-[Fomantic UI](https://fomantic-ui.com/) (`fomantic-ui-css`, licencia MIT).
+Solo frontend: React + TypeScript + Vite y dibujo en SVG. Los controles interactivos (diálogo,
+interruptores, panel de herramientas, lista de unidades y tooltips) son de [Ark UI](https://ark-ui.com/)
+(`@ark-ui/react`, sin estilos, licencia MIT) y los íconos de [Lucide](https://lucide.dev/) (`lucide-react`,
+licencia ISC). Todo el aspecto sale de `theme.css` y `styles.css`.
 
 ## Instalar
 
-Requiere Node.js 22 o superior (Vite 8 no funciona con Node 18).
+Requiere Node.js 22 o superior (Vite 8 no funciona con Node 18). Con nvm, `nvm use` toma la versión
+de `.nvmrc` (24).
 
 ```sh
 npm install
@@ -44,7 +47,8 @@ Elige una herramienta en el panel de la derecha (abajo en pantallas angostas):
 | Texto | `T` | Toca donde quieras la etiqueta y escribe el texto en el panel de propiedades. |
 | Borrar elemento | `E` | Toca un elemento para borrarlo. |
 
-Los atajos no se activan mientras escribes en un campo.
+Los atajos no se activan mientras escribes en un campo. Con el teclado, `Tab` entra al panel de
+herramientas y las flechas cambian de herramienta.
 
 Otros atajos:
 
@@ -141,7 +145,8 @@ Otros atajos:
 
 - `src/domain/`: lógica pura sin React ni DOM (modelo en mm, escala, unidades, figuras,
   puertas y ventanas, textos, simplificación, enderezado, historial) y sus pruebas.
-- `src/ui/`: componentes React y lienzo SVG. `theme.css` es el único archivo de tema (todos los
+- `src/ui/`: componentes React y lienzo SVG. `controls.tsx` reúne los controles sobre Ark UI
+  (botón con tooltip, interruptor, lista desplegable). `theme.css` es el único archivo de tema (todos los
   colores, grosores y espaciados como variables CSS; hoy solo oscuro) y `styles.css` solo usa esas variables.
 - Las preferencias (cuadrícula visible) se guardan en `localStorage`; si faltan o no son válidas se usan
   los valores por defecto.

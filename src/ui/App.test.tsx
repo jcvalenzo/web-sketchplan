@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addPolyline, createEmptyPlan } from '../domain/plan'
 import { applyMeasure } from '../domain/scale'
@@ -9,6 +9,20 @@ afterEach(cleanup)
 
 // jsdom no simula punteros activos y su captura lanza error; en los navegadores funciona.
 Element.prototype.setPointerCapture = () => {}
+
+/** Elige una herramienta del panel. Ark UI avisa el cambio de forma asíncrona, así que se espera a que quede activa. */
+async function chooseTool(name: RegExp) {
+  const radio = screen.getByRole('radio', { name })
+  fireEvent.click(radio)
+  await waitFor(() => expect(radio.getAttribute('aria-checked')).toBe('true'))
+}
+
+/** Hace clic en un interruptor y espera su nuevo estado. */
+async function flip(name: string, expected: boolean) {
+  const input = screen.getByRole('switch', { name }) as HTMLInputElement
+  fireEvent.click(input)
+  await waitFor(() => expect((screen.getByRole('switch', { name }) as HTMLInputElement).checked).toBe(expected))
+}
 
 function measuredPlan() {
   const plan = addPolyline(createEmptyPlan(), [{ x: 0, y: 0 }, { x: 400, y: 0 }], false)
@@ -42,30 +56,29 @@ describe('Limpiar todo', () => {
 describe('Mostrar cuadrícula', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it('quita y vuelve a mostrar el patrón, y lo recuerda al volver a montar', () => {
+  it('quita y vuelve a mostrar el patrón, y lo recuerda al volver a montar', async () => {
     const { container, unmount } = render(<App />)
-    const toggle = screen.getByRole('switch', { name: 'Mostrar cuadrícula' })
-    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    const toggle = screen.getByRole('switch', { name: 'Mostrar cuadrícula' }) as HTMLInputElement
+    expect(toggle.checked).toBe(true)
     expect(container.querySelector('pattern')).not.toBeNull()
 
-    fireEvent.click(toggle)
-    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    await flip('Mostrar cuadrícula', false)
     expect(container.querySelector('pattern')).toBeNull()
 
     unmount()
     const again = render(<App />)
-    expect(screen.getByRole('switch', { name: 'Mostrar cuadrícula' }).getAttribute('aria-checked')).toBe('false')
+    expect((screen.getByRole('switch', { name: 'Mostrar cuadrícula' }) as HTMLInputElement).checked).toBe(false)
     expect(again.container.querySelector('pattern')).toBeNull()
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Mostrar cuadrícula' }))
+    await flip('Mostrar cuadrícula', true)
     expect(again.container.querySelector('pattern')).not.toBeNull()
   })
 })
 
 describe('Selección', () => {
-  it('al seleccionar un segmento recibe el estilo de seleccionado, y la marca del medio abre su medida', () => {
+  it('al seleccionar un segmento recibe el estilo de seleccionado, y la marca del medio abre su medida', async () => {
     const { container } = render(<App initialPlan={measuredPlan()} />)
-    fireEvent.click(screen.getByRole('button', { name: /Seleccionar/ }))
+    await chooseTool(/Seleccionar/)
     const seg = container.querySelector('line.seg')
     expect(seg?.classList.contains('selected')).toBe(false)
 
@@ -83,9 +96,9 @@ describe('Selección', () => {
 })
 
 describe('Etiquetas de medida', () => {
-  it('se dibujan como caja con texto y tocarlas abre la edición de esa medida', () => {
+  it('se dibujan como caja con texto y tocarlas abre la edición de esa medida', async () => {
     const { container } = render(<App initialPlan={measuredPlan()} />)
-    fireEvent.click(screen.getByRole('button', { name: /Seleccionar/ }))
+    await chooseTool(/Seleccionar/)
     const label = screen.getByText('4 m').closest('g.measure-label')
     if (!label) throw new Error('sin etiqueta')
     expect(label.querySelector('rect')).not.toBeNull()
@@ -100,30 +113,29 @@ describe('Etiquetas de medida', () => {
 describe('Ajustar a cuadrícula', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it('cambia de estado (con clic o con la tecla A) y se conserva al volver a montar', () => {
+  it('cambia de estado (con clic o con la tecla A) y se conserva al volver a montar', async () => {
     const { unmount } = render(<App />)
-    const toggle = () => screen.getByRole('switch', { name: 'Ajustar a cuadrícula' })
-    expect(toggle().getAttribute('aria-checked')).toBe('true')
+    const toggle = () => screen.getByRole('switch', { name: 'Ajustar a cuadrícula' }) as HTMLInputElement
+    expect(toggle().checked).toBe(true)
 
-    fireEvent.click(toggle())
-    expect(toggle().getAttribute('aria-checked')).toBe('false')
+    await flip('Ajustar a cuadrícula', false)
 
     unmount()
     render(<App />)
-    expect(toggle().getAttribute('aria-checked')).toBe('false')
+    expect(toggle().checked).toBe(false)
 
     fireEvent.keyDown(window, { key: 'a' })
-    expect(toggle().getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(toggle().checked).toBe(true))
   })
 })
 
 describe('Dibujar una línea', () => {
   beforeEach(() => window.localStorage.clear())
 
-  function drawLine(container: HTMLElement) {
+  async function drawLine(container: HTMLElement) {
     const svg = container.querySelector('svg.canvas')
     if (!svg) throw new Error('sin lienzo')
-    fireEvent.click(screen.getByRole('button', { name: /Línea/ }))
+    await chooseTool(/Línea/)
     fireEvent.pointerDown(svg, { button: 0, isPrimary: true, clientX: 101, clientY: 103 })
     fireEvent.pointerMove(svg, { isPrimary: true, clientX: 300, clientY: 200 })
     fireEvent.pointerUp(svg, { isPrimary: true, clientX: 305, clientY: 207 })
@@ -132,15 +144,15 @@ describe('Dibujar una línea', () => {
     return ['x1', 'y1', 'x2', 'y2'].map((k) => Number(line.getAttribute(k)))
   }
 
-  it('con el ajuste activo los extremos caen en la cuadrícula; sin ajuste quedan donde se tocó', () => {
-    const snapped = drawLine(render(<App />).container)
+  it('con el ajuste activo los extremos caen en la cuadrícula; sin ajuste quedan donde se tocó', async () => {
+    const snapped = await drawLine(render(<App />).container)
     for (const v of snapped) expect(Math.abs(v / 100 - Math.round(v / 100))).toBeLessThan(1e-9)
     cleanup()
 
     window.localStorage.clear()
     const view = render(<App />)
-    fireEvent.click(screen.getByRole('switch', { name: 'Ajustar a cuadrícula' }))
-    const free = drawLine(view.container)
+    await flip('Ajustar a cuadrícula', false)
+    const free = await drawLine(view.container)
     expect(free.some((v) => Math.abs(v / 100 - Math.round(v / 100)) > 1e-6)).toBe(true)
     // el punto sin ajustar se ajusta al mismo que con ajuste (la cuadrícula más cercana)
     free.forEach((v, i) => expect(Math.abs(v - snapped[i])).toBeLessThanOrEqual(50))
@@ -148,12 +160,12 @@ describe('Dibujar una línea', () => {
 })
 
 describe('Barra superior y ayuda', () => {
-  it('muestra el nombre, Guardar desactivado y la ayuda de la herramienta activa', () => {
+  it('muestra el nombre, Guardar desactivado y la ayuda de la herramienta activa', async () => {
     render(<App />)
     expect(screen.getByText('Sin título')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Guardar (próximamente)' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText(/si terminas cerca del inicio/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /Seleccionar/ }))
+    await chooseTool(/Seleccionar/)
     expect(screen.getByText(/Toca para elegir/)).toBeTruthy()
   })
 })
@@ -161,11 +173,11 @@ describe('Barra superior y ayuda', () => {
 describe('Selección múltiple', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it('el rectángulo elige vértices y líneas, y arrastrar una línea elegida mueve todo junto', () => {
+  it('el rectángulo elige vértices y líneas, y arrastrar una línea elegida mueve todo junto', async () => {
     const { container } = render(<App initialPlan={measuredPlan()} />)
     const svg = container.querySelector('svg.canvas')
     if (!svg) throw new Error('sin lienzo')
-    fireEvent.click(screen.getByRole('button', { name: /Seleccionar/ }))
+    await chooseTool(/Seleccionar/)
 
     // rectángulo que cubre todo el lienzo
     fireEvent.pointerDown(svg, { button: 0, isPrimary: true, clientX: 1, clientY: 1 })
@@ -195,11 +207,11 @@ describe('Selección múltiple', () => {
     expect(coords()).toEqual([x1, y1, x2, y2])
   })
 
-  it('un toque sobre el vacío quita la selección', () => {
+  it('un toque sobre el vacío quita la selección', async () => {
     const { container } = render(<App initialPlan={measuredPlan()} />)
     const svg = container.querySelector('svg.canvas')
     if (!svg) throw new Error('sin lienzo')
-    fireEvent.click(screen.getByRole('button', { name: /Seleccionar/ }))
+    await chooseTool(/Seleccionar/)
     fireEvent.pointerDown(svg, { button: 0, isPrimary: true, clientX: 1, clientY: 1 })
     fireEvent.pointerUp(svg, { isPrimary: true, clientX: 999, clientY: 699 })
     expect(container.querySelectorAll('circle.node.selected')).toHaveLength(2)

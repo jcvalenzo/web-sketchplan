@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Grid3x3, Magnet, Redo2, Save, Trash2, Undo2, WandSparkles } from 'lucide-react'
 import { APP_NAME } from '../appName'
 import {
   addCircle,
@@ -21,13 +22,14 @@ import { applyMeasure } from '../domain/scale'
 import { EMPTY_SELECTION, movePoints, selectInRect } from '../domain/selection'
 import { simplifyStroke } from '../domain/simplify'
 import { straighten } from '../domain/straighten'
-import { isDisplayUnit } from '../domain/units'
 import type { DisplayUnit } from '../domain/units'
 import { Canvas } from './Canvas'
 import { ConfirmModal } from './ConfirmModal'
 import { MeasurePanel } from './MeasurePanel'
 import { loadPreferences, savePreferences } from './storage'
 import { TextPanel } from './TextPanel'
+import { BarSwitch, IconButton, OptionSelect } from './controls'
+import type { Option } from './controls'
 import { TOOLS, ToolPanel, toolForKey } from './ToolPanel'
 import type { Tool } from './ToolPanel'
 
@@ -38,6 +40,11 @@ const CLOSE_PX = 25
 const HIT_PX = 12
 /** Los planos todavía no tienen nombre ni se guardan: se muestra uno fijo. */
 const DRAWING_NAME = 'Sin título'
+const UNIT_OPTIONS: ReadonlyArray<Option<DisplayUnit>> = [
+  { value: 'auto', label: 'auto' },
+  { value: 'cm', label: 'cm' },
+  { value: 'm', label: 'm' },
+]
 /** Atajo del interruptor "Ajustar a cuadrícula". */
 const SNAP_KEY = 'A'
 
@@ -231,36 +238,25 @@ export function App({ initialPlan }: AppProps) {
           </span>
         </div>
         <div className="topbar-group">
-          <BarButton icon="undo" label="Deshacer" onClick={() => step(undo)} disabled={!history.past.length} />
-          <BarButton icon="redo" label="Rehacer" onClick={() => step(redo)} disabled={!history.future.length} />
-          <BarButton icon="magic" label="Enderezar" onClick={handleStraighten} disabled={!plan.segments.length} />
-          <select
-            className="ui compact selection dropdown"
-            aria-label="Unidad del plano"
-            title="Unidad del plano"
-            value={unit}
-            onChange={(e) => setUnit(isDisplayUnit(e.target.value) ? e.target.value : 'auto')}
-          >
-            <option value="auto">auto</option>
-            <option value="cm">cm</option>
-            <option value="m">m</option>
-          </select>
-          <BarButton icon="trash alternate" label="Limpiar todo" onClick={() => setConfirmingClear(true)} disabled={isEmptyPlan(plan)} />
+          <IconButton icon={Undo2} label="Deshacer" onClick={() => step(undo)} disabled={!history.past.length} />
+          <IconButton icon={Redo2} label="Rehacer" onClick={() => step(redo)} disabled={!history.future.length} />
+          <IconButton icon={WandSparkles} label="Enderezar" onClick={handleStraighten} disabled={!plan.segments.length} />
+          <OptionSelect label="Unidad del plano" options={UNIT_OPTIONS} value={unit} onChange={setUnit} />
+          <IconButton icon={Trash2} label="Limpiar todo" onClick={() => setConfirmingClear(true)} disabled={isEmptyPlan(plan)} />
         </div>
         <div className="topbar-group">
-          <BarSwitch icon="th" label="Mostrar cuadrícula" checked={prefs.showGrid} onChange={(v) => setPref('showGrid', v)} />
+          <BarSwitch icon={Grid3x3} label="Mostrar cuadrícula" checked={prefs.showGrid} onChange={(v) => setPref('showGrid', v)} />
           <BarSwitch
-            icon="magnet"
+            icon={Magnet}
             label="Ajustar a cuadrícula"
             shortcut={SNAP_KEY}
             checked={prefs.snap}
             onChange={(v) => setPref('snap', v)}
           />
           {/* Guardar todavía no existe: el botón queda visible pero desactivado. */}
-          <button type="button" className="ui button save-button" disabled aria-label="Guardar (próximamente)" title="Guardar (próximamente)">
-            <i className="save icon" aria-hidden="true" /> <span className="btn-text">Guardar</span>{' '}
+          <IconButton icon={Save} label="Guardar" description="Guardar (próximamente)" className="save" disabled>
             <span className="soon">Próximamente</span>
-          </button>
+          </IconButton>
         </div>
       </header>
       <p className="help-line" aria-live="polite">
@@ -282,8 +278,8 @@ export function App({ initialPlan }: AppProps) {
           onMove={handleMove}
         />
       </main>
-      <section className="ui segment props" aria-labelledby="props-title">
-        <h2 id="props-title" className="ui small header">
+      <section className="panel props" aria-labelledby="props-title">
+        <h2 id="props-title" className="panel-title">
           Propiedades
         </h2>
         {groupPoints > 1 && (
@@ -325,7 +321,7 @@ export function App({ initialPlan }: AppProps) {
       )}
       {text && <TextPanel key={text.id} current={text.text} onSave={(value) => apply(setText(plan, text.id, value))} />}
         <div role="status">
-          {message && <div className={conflicts.length ? 'ui small negative message' : 'ui small info message'}>{message}</div>}
+          {message && <div className={conflicts.length ? 'message negative' : 'message info'}>{message}</div>}
         </div>
       </section>
       <ToolPanel active={tool} onChange={setTool} />
@@ -339,49 +335,5 @@ export function App({ initialPlan }: AppProps) {
         />
       )}
     </div>
-  )
-}
-
-interface BarButtonProps {
-  icon: string
-  label: string
-  onClick: () => void
-  disabled?: boolean
-}
-
-/** Botón de la barra superior: en pantallas angostas solo se ve el ícono (el nombre sigue en aria-label). */
-function BarButton({ icon, label, onClick, disabled }: BarButtonProps) {
-  return (
-    <button type="button" className="ui icon button" aria-label={label} title={label} onClick={onClick} disabled={disabled}>
-      <i className={`${icon} icon`} aria-hidden="true" /> <span className="btn-text">{label}</span>
-    </button>
-  )
-}
-
-interface BarSwitchProps {
-  icon: string
-  label: string
-  checked: boolean
-  /** Tecla que lo alterna, si tiene. */
-  shortcut?: string
-  onChange: (checked: boolean) => void
-}
-
-/** Interruptor de la barra superior. El estado se ve por el ícono de encendido/apagado, no solo por el color. */
-function BarSwitch({ icon, label, checked, shortcut, onChange }: BarSwitchProps) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      aria-keyshortcuts={shortcut}
-      title={shortcut ? `${label} (${shortcut})` : label}
-      className="ui icon button switch"
-      onClick={() => onChange(!checked)}
-    >
-      <i className={`${icon} icon`} aria-hidden="true" /> <span className="btn-text">{label}</span>{' '}
-      <i className={checked ? 'toggle on icon' : 'toggle off icon'} aria-hidden="true" />
-    </button>
   )
 }

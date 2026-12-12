@@ -35,37 +35,36 @@ export function MeasurePanel({ current, unit: planUnit, label = 'Medida', remova
   }
 
   return (
-    <form className="ui form prop-form" onSubmit={handleSubmit}>
+    <form className="prop-form" onSubmit={handleSubmit}>
       <div className={error ? 'field error' : 'field'}>
         <label htmlFor={id}>{label}</label>
-        <div className="ui input">
-          <input
-            id={id}
-            type="text"
-            inputMode="decimal"
-            maxLength={12}
-            autoFocus={autoFocus}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            aria-invalid={error !== null}
-            aria-describedby={error ? `${id}-error` : undefined}
-          />
-        </div>
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          maxLength={12}
+          autoFocus={autoFocus}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          aria-invalid={error !== null}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className="text-input"
+        />
       </div>
-      <select className="ui compact selection dropdown" value={unit} onChange={(e) => setUnit(e.target.value === 'cm' ? 'cm' : 'm')} aria-label="Unidad">
+      <select className="native-select" value={unit} onChange={(e) => setUnit(e.target.value === 'cm' ? 'cm' : 'm')} aria-label="Unidad">
         <option value="m">m</option>
         <option value="cm">cm</option>
       </select>
-      <button type="submit" className="ui primary button">
+      <button type="submit" className="btn primary">
         Guardar
       </button>
       {removable && current !== undefined && (
-        <button type="button" className="ui basic button" onClick={() => onSave(undefined)}>
+        <button type="button" className="btn" onClick={() => onSave(undefined)}>
           Quitar medida
         </button>
       )}
       {error && (
-        <div id={`${id}-error`} className="ui basic red label" role="alert">
+        <div id={`${id}-error`} className="field-error" role="alert">
           {error}
         </div>
       )}

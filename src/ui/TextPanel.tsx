@@ -17,14 +17,12 @@ export function TextPanel({ current, onSave }: TextPanelProps) {
   }
 
   return (
-    <form className="ui form prop-form" onSubmit={handleSubmit}>
+    <form className="prop-form" onSubmit={handleSubmit}>
       <div className="field">
         <label htmlFor={id}>Texto</label>
-        <div className="ui input">
-          <input id={id} type="text" maxLength={MAX_TEXT_LENGTH} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-        </div>
+        <input id={id} type="text" className="text-input" maxLength={MAX_TEXT_LENGTH} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
       </div>
-      <button type="submit" className="ui primary button">
+      <button type="submit" className="btn primary">
         Guardar
       </button>
     </form>

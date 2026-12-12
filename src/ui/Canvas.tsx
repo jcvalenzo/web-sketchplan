@@ -12,6 +12,8 @@ import { snapsToGrid } from '../domain/tools'
 import type { DisplayUnit } from '../domain/units'
 import { fitBounds, panBy, pinch, screenToWorld, zoomAt } from '../domain/viewport'
 import type { Bounds, Size, Viewport } from '../domain/viewport'
+import { Maximize } from 'lucide-react'
+import { Hint } from './controls'
 import type { Tool } from './ToolPanel'
 
 /** Área mínima que muestra "Ajustar a pantalla", en unidades del lienzo. Se agranda si el dibujo no cabe. */
@@ -421,9 +423,11 @@ export function Canvas({ plan, unit, tool, selectedId, group, conflictIds, showG
       {stroke && <Preview tool={tool} stroke={snapped(stroke, altHeld)} />}
       </svg>
       {showGrid && <div className="grid-label">{gridLabel(step, unit)}</div>}
-      <button type="button" className="ui icon button fit-button" aria-label="Ajustar a pantalla" title="Ajustar a pantalla" onClick={fitToScreen}>
-        <i className="expand icon" aria-hidden="true" />
-      </button>
+      <Hint label="Ajustar a pantalla">
+        <button type="button" className="btn fit-button" aria-label="Ajustar a pantalla" onClick={fitToScreen}>
+          <Maximize aria-hidden="true" />
+        </button>
+      </Hint>
     </div>
   )
 }
