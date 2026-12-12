@@ -170,6 +170,28 @@ export function removeElement(plan: Plan, id: string): Plan {
   return plan
 }
 
+/** Marca corta perpendicular al segmento a-b en su punto medio, de largo 2 × `half`. */
+export function midpointTick(a: Vec, b: Vec, half: number): [Vec, Vec] {
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  const len = distance(a, b)
+  if (!(len > 0)) return [mid, mid]
+  const nx = (-(b.y - a.y) / len) * half
+  const ny = ((b.x - a.x) / len) * half
+  return [
+    { x: mid.x - nx, y: mid.y - ny },
+    { x: mid.x + nx, y: mid.y + ny },
+  ]
+}
+
+/**
+ * Segmento que se elige al tocar un vértice: el seleccionado si llega a ese vértice
+ * (para no cambiar la selección), si no el primero que llega. null si el punto está suelto.
+ */
+export function segmentAtVertex(plan: Plan, pointId: string, selectedId: string | null): string | null {
+  const touching = plan.segments.filter((s) => s.start === pointId || s.end === pointId)
+  return (touching.find((s) => s.id === selectedId) ?? touching[0])?.id ?? null
+}
+
 /** Caja que contiene todo lo dibujado, o null si el plano está vacío. */
 export function planBounds(plan: Plan): { minX: number; minY: number; maxX: number; maxY: number } | null {
   const boxes = [

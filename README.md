@@ -6,7 +6,7 @@ Solo frontend: React + TypeScript + Vite, dibujo en SVG y estilos con
 
 ## Instalar
 
-Requiere Node.js 20 o superior.
+Requiere Node.js 22 o superior (Vite 8 no funciona con Node 18).
 
 ```sh
 npm install
@@ -34,7 +34,7 @@ Elige una herramienta en el panel de la derecha (abajo en pantallas angostas):
 
 | Herramienta | Atajo | Qué hace |
 |---|---|---|
-| Seleccionar | `S` | Toca un elemento para ver y editar sus propiedades. |
+| Seleccionar | `S` | Toca un elemento para ver y editar sus propiedades. Arrastra una línea o un vértice para moverlo; arrastra sobre el vacío para elegir varios. |
 | Trazo libre | `D` | Arrastra para dibujar; el trazo se convierte en líneas rectas. Si terminas cerca de donde empezaste, la figura se cierra. Tocar una línea la selecciona. |
 | Línea | `L` | Arrastra de un extremo al otro. |
 | Rectángulo | `R` | Arrastra en diagonal: crea 4 líneas a escuadra, medibles como las demás. |
@@ -46,12 +46,68 @@ Elige una herramienta en el panel de la derecha (abajo en pantallas angostas):
 
 Los atajos no se activan mientras escribes en un campo.
 
+Otros atajos:
+
+| Tecla | Qué hace |
+|---|---|
+| `A` | Activa o desactiva "Ajustar a cuadrícula". |
+| `Alt` (mantener) | Desactiva el ajuste mientras dibujas. |
+| `Espacio` (mantener) + arrastrar | Desplaza la vista (con el puntero sobre el lienzo). |
+| Rueda | Zoom centrado en el puntero. |
+
+### Ajustar a cuadrícula
+
+- Interruptor **Ajustar a cuadrícula** en la barra superior (activo por defecto; se recuerda entre visitas),
+  atajo `A`. Mantener `Alt` lo desactiva mientras dibujas.
+- Se aplica a Línea, Rectángulo, Círculo (centro y borde), Puerta, Ventana y Texto. **No** al trazo libre.
+- Los puntos van a la intersección más cercana del cuadro menor visible. Si hay un vértice existente a
+  menos de 12 px, se usa ese vértice. La vista previa ya muestra el punto ajustado.
+- Puertas y ventanas: si el punto ajustado queda lejos de toda línea, se coloca donde tocaste.
+- Ajustarse a un vértice no une las líneas: se crea un punto nuevo en la misma posición.
+
+### Seleccionar y mover
+
+- Con **Seleccionar**, arrastra sobre un espacio vacío: se dibuja un rectángulo y quedan elegidos los
+  vértices dentro y las líneas con **ambos** extremos dentro. Un toque sobre el vacío quita la selección.
+- Arrastra una línea para moverla, o un vértice para mover solo ese punto (las líneas que llegan a él se estiran).
+  Si lo que arrastras es parte de la selección múltiple, se mueve toda junta.
+- Al mover se aplica el ajuste a la cuadrícula (o a otro vértice) sobre el vértice más cercano al puntero; `Alt` lo evita.
+- Las medidas se respetan como al medir: si el movimiento estira la línea de referencia, la escala se recalcula;
+  si deja medidas incompatibles, se marcan en rojo y el plano no cambia. Cada arrastre se deshace de una vez.
+- La selección múltiple no incluye círculos ni textos.
+
+### Trazos, vértices y marcas
+
+- Los vértices se ven como círculos pequeños; su área de toque es más grande que el círculo.
+  Con Seleccionar, Trazo libre o Borrar, tocar un vértice elige una de sus líneas.
+- Cada línea tiene una marca pequeña en su punto medio: al tocarla se selecciona la línea y el cursor
+  queda en el campo de medida (con Borrar, la borra).
+- La línea seleccionada se ve en ámbar, **más gruesa** y con sus vértices agrandados y rellenos, para no
+  depender solo del color.
+
+### Etiquetas de medida
+
+- Cada línea con medida muestra una etiqueta azul con el texto de la medida, al lado de la línea
+  (corrida desde el punto medio para no tapar la marca) y siempre horizontal.
+- Las líneas sin medida muestran el estimado con `≈`, en una etiqueta más tenue con borde punteado.
+- Tocar una etiqueta (con Seleccionar, Trazo libre o Borrar) abre la edición de esa medida, igual que la marca.
+- El radio de los círculos usa la misma etiqueta; tocarla selecciona el círculo.
+
 ### Zoom y desplazamiento
 
 - **Zoom**: rueda del mouse o pellizco (dos dedos o trackpad), centrado en el puntero.
 - **Desplazar**: arrastra con el botón central, mantén `Espacio` y arrastra, o arrastra con dos dedos.
 - **Ajustar a pantalla**: botón de la esquina inferior derecha del lienzo; muestra todo el dibujo.
 - Las líneas y textos mantienen su grosor y tamaño en pantalla con cualquier zoom.
+
+### Cuadrícula
+
+- Interruptor **Mostrar cuadrícula** en la barra superior (activo por defecto; se recuerda entre visitas).
+- Con escala, la cuadrícula está en medidas reales: el cuadro menor sale de la serie 1-2-5
+  (1 cm, 2 cm, 5 cm, 10 cm…) para verse de 8 a 40 px, y cada 5 o 10 cuadros hay una línea más marcada.
+  El paso actual se muestra abajo a la izquierda, por ejemplo `cuadro: 10 cm`.
+- Sin escala, el cuadro mide 100 unidades del lienzo (línea mayor cada 500) y el texto dice
+  `cuadro: sin escala`. Con poco zoom se omiten las líneas que quedarían demasiado juntas.
 
 ### Medidas y escala
 
@@ -66,8 +122,15 @@ Los atajos no se activan mientras escribes en un campo.
 - Formato automático: menos de 1 m se muestra en cm, desde 1 m en m (2 decimales como máximo).
   El selector "Unidad" de la barra superior fuerza cm o m en todo el plano. Todo se guarda en mm.
 
-### Barra superior
+### Barra superior y línea de ayuda
 
+- De izquierda a derecha: nombre del dibujo (por ahora siempre "Sin título"), Deshacer, Rehacer, Enderezar,
+  Unidad, Limpiar todo, los interruptores **Mostrar cuadrícula** y **Ajustar a cuadrícula**, y **Guardar**
+  (desactivado: "Próximamente").
+- En pantallas más angostas los botones muestran solo el ícono; el nombre sigue disponible al pasar el
+  puntero y para lectores de pantalla.
+- Bajo la barra, una línea de ayuda explica la herramienta activa. Los textos están en `TOOL_HELP`
+  (`src/domain/tools.ts`).
 - **Deshacer / Rehacer**: cubren dibujo, figuras, medidas, enderezado, borrado y "Limpiar todo".
 - **Enderezar**: lleva a 0°, 45° o 90° las líneas que están a menos de 12° de esos ángulos y
   ajusta los largos medidos. Si las medidas se contradicen, se marcan en rojo y el plano no cambia.
@@ -78,15 +141,24 @@ Los atajos no se activan mientras escribes en un campo.
 
 - `src/domain/`: lógica pura sin React ni DOM (modelo en mm, escala, unidades, figuras,
   puertas y ventanas, textos, simplificación, enderezado, historial) y sus pruebas.
-- `src/ui/`: componentes React, lienzo SVG y `styles.css`, el único archivo de tema
-  (colores y espaciados como variables CSS).
+- `src/ui/`: componentes React y lienzo SVG. `theme.css` es el único archivo de tema (todos los
+  colores, grosores y espaciados como variables CSS; hoy solo oscuro) y `styles.css` solo usa esas variables.
+- Las preferencias (cuadrícula visible) se guardan en `localStorage`; si faltan o no son válidas se usan
+  los valores por defecto.
+
+## Limitaciones conocidas
+
+- Las etiquetas de medida se pueden superponer entre sí (líneas cortas o muy juntas): todavía no se reacomodan.
+- El ancho de las etiquetas se estima por la cantidad de caracteres, así que puede quedar algo más ancho que el texto.
 
 ## Lo que NO incluye
 
-- Guardar o abrir planos (se pierden al recargar la página).
+- Guardar o abrir planos (se pierden al recargar la página). El botón Guardar está, pero desactivado.
+- Ponerle nombre al dibujo.
 - Exportar (PDF, imagen, etc.).
 - Backend, cuentas o sincronización.
 - Medición por Bluetooth.
 - Ángulos distintos de 0°, 45° y 90° al enderezar.
-- Mover elementos o puntos a mano, y unir un trazo nuevo con líneas existentes.
+- Mover círculos, textos, puertas o ventanas a mano (las puertas y ventanas siguen a su línea).
+- Unir un trazo nuevo con líneas existentes.
 - Atajos para deshacer/rehacer (Ctrl+Z) o borrar con la tecla Supr.

@@ -1,4 +1,6 @@
-export type Tool = 'select' | 'freehand' | 'line' | 'rect' | 'circle' | 'door' | 'window' | 'text' | 'erase'
+import type { Tool } from '../domain/tools'
+
+export type { Tool }
 
 /** Herramientas con su ícono (Fomantic UI) y atajo de teclado. */
 export const TOOLS: ReadonlyArray<{ id: Tool; label: string; icon: string; key: string }> = [

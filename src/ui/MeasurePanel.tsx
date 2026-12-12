@@ -12,10 +12,12 @@ interface MeasurePanelProps {
   label?: string
   /** Si se puede quitar la medida (el ancho de una puerta o ventana no). */
   removable?: boolean
+  /** Poner el foco en el campo al aparecer (cuando se pidió editar la medida). */
+  autoFocus?: boolean
   onSave: (mm: number | undefined) => void
 }
 
-export function MeasurePanel({ current, unit: planUnit, label = 'Medida', removable = true, onSave }: MeasurePanelProps) {
+export function MeasurePanel({ current, unit: planUnit, label = 'Medida', removable = true, autoFocus = false, onSave }: MeasurePanelProps) {
   const id = useId()
   const [unit, setUnit] = useState<Unit>(planUnit === 'cm' ? 'cm' : 'm')
   const [text, setText] = useState(current === undefined ? '' : String(current / (unit === 'cm' ? 10 : 1000)).replace('.', ','))
@@ -42,6 +44,7 @@ export function MeasurePanel({ current, unit: planUnit, label = 'Medida', remova
             type="text"
             inputMode="decimal"
             maxLength={12}
+            autoFocus={autoFocus}
             value={text}
             onChange={(e) => setText(e.target.value)}
             aria-invalid={error !== null}

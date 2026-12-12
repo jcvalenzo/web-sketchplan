@@ -1,0 +1,62 @@
+/*
+ * Tema de SketchPlan: todos los colores, grosores y espaciados en un solo lugar.
+ * Hoy solo hay tema oscuro. Para un tema claro, basta redefinir estas variables
+ * (por ejemplo bajo :root[data-theme='light']); styles.css no usa colores sueltos.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Interfaz */
+  --color-bg: #0a1020;
+  --color-surface: #121b30;
+  --color-surface-raised: #1a2540;
+  --color-border: #2a3757;
+  --color-text: #e8edf7;
+  --color-muted: #9ba8c4;
+  --color-primary: #2f6fdb;
+  --color-primary-text: #fff;
+  --color-accent: #f5a524;
+  --color-accent-text: #1a1203;
+  --color-focus: #8ab4ff;
+  --color-danger: #ff6b6b;
+  --color-info-bg: #142a4d;
+  --color-danger-bg: #3b1520;
+  --color-backdrop: rgba(3, 6, 14, 0.75);
+
+  /* Lienzo */
+  --color-canvas: #0d1527;
+  --color-grid-minor: #172238;
+  --color-grid-major: #22314f;
+  --color-line: #f2f5fa;
+  --color-node-fill: var(--color-canvas);
+  --color-selected: var(--color-accent);
+  --color-conflict: var(--color-danger);
+  --color-selection-fill: rgba(245, 165, 36, 0.08);
+  --color-label-bg: #2f6fdb;
+  --color-label-text: #fff;
+  --color-label-approx-bg: #1b2742;
+  --color-label-approx-border: #3a4d75;
+  --color-approx: #9ba8c4;
+  --color-preview: #8fa3c7;
+  --color-door: #d1a173;
+  --color-window: #4fc3f7;
+
+  /* Grosores (px en pantalla, sin importar el zoom) */
+  --line-width: 2px;
+  --line-width-bold: 4px;
+  --opening-width: 7px;
+  --grid-minor-width: 1px;
+  --grid-major-width: 1px;
+  --hit-width: 18px;
+  --tick-width: 1.5px;
+  --node-border-width: 1.5px;
+
+  /* Tipografía y espaciados */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --radius: 6px;
+  --touch-size: 44px;
+  --tools-width: 13rem;
+}

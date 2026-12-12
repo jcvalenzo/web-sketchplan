@@ -15,6 +15,7 @@ import 'fomantic-ui-css/components/message.min.css'
 import 'fomantic-ui-css/components/segment.min.css'
 import 'fomantic-ui-css/components/dimmer.min.css'
 import 'fomantic-ui-css/components/modal.min.css'
+import './ui/theme.css'
 import './ui/styles.css'
 
 document.title = APP_NAME

@@ -1,32 +1,4 @@
-/* Tema de SketchPlan: colores y espaciados en un solo lugar. Se carga después de Fomantic UI. */
-:root {
-  --color-bg: #f3f4f6;
-  --color-surface: #fff;
-  --color-border: #d4d4d5;
-  --color-text: #1f2328;
-  --color-muted: #555b66;
-  --color-primary: #1565c0;
-  --color-focus: #e65100;
-  --color-line: #222;
-  --color-selected: #1565c0;
-  --color-conflict: #c62828;
-  --color-label: #1565c0;
-  --color-approx: #555b66;
-  --color-preview: #888;
-  --color-door: #8d6e63;
-  --color-window: #0288d1;
-
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 1rem;
-  --radius: 6px;
-  --touch-size: 44px;
-  --tools-width: 13rem;
-  --line-width: 2px;
-  --line-width-bold: 4px;
-}
+/* Estilos de SketchPlan. Los colores y grosores salen de theme.css; aquí no hay colores sueltos. */
 
 /* ---------- Estructura ---------- */
 html, body, #app { height: 100%; }
@@ -38,14 +10,21 @@ h1, h2, .ui.button, .ui.header, .ui.form, .ui.input > input, .ui.message, .ui.mo
   height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--tools-width);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'top top' 'canvas tools' 'props tools';
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'top top' 'help help' 'canvas tools' 'props tools';
   gap: var(--space-2);
   padding: var(--space-2);
 }
 
 .topbar { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.topbar .app-name { margin: 0 auto 0 0; font-size: 1.25rem; }
+.topbar-title { display: flex; align-items: baseline; gap: var(--space-2); margin-right: auto; min-width: 0; }
+.topbar .app-name { margin: 0; font-size: 1.25rem; }
+.drawing-name { color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ui.button.save-button, .ui.button.save-button:disabled { background: var(--color-accent); color: var(--color-accent-text); opacity: 0.6 !important; }
+.save-button .soon { font-size: 0.75rem; font-weight: normal; }
+.help-line { grid-area: help; margin: 0; color: var(--color-muted); font-size: 0.9rem; }
+.help-line strong { color: var(--color-text); }
 .topbar .ui.button { margin: 0; min-height: var(--touch-size); }
 select.ui.compact.dropdown { min-width: 0; width: auto; min-height: var(--touch-size); }
 
@@ -66,6 +45,33 @@ select.ui.compact.dropdown { min-width: 0; width: auto; min-height: var(--touch-
 .ui.button.tool .tool-label { flex: 1; }
 .ui.button.tool kbd { font-size: 0.75rem; opacity: 0.85; }
 
+/* ---------- Fomantic UI en tema oscuro ---------- */
+.ui.segment { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); box-shadow: none; }
+.ui.header, .ui.form .field > label { color: var(--color-text); }
+.ui.button { background: var(--color-surface-raised); color: var(--color-text); }
+.ui.button:hover, .ui.button:focus { background: var(--color-border); color: var(--color-text); }
+.ui.basic.button, .ui.basic.button:hover, .ui.basic.button:focus {
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  box-shadow: 0 0 0 1px var(--color-border) inset !important;
+}
+.ui.primary.button, .ui.primary.button:hover, .ui.primary.button:focus { background: var(--color-primary); color: var(--color-primary-text); }
+.ui.negative.button, .ui.negative.button:hover, .ui.negative.button:focus { background: var(--color-danger); color: var(--color-accent-text); }
+.ui.input > input,
+.ui.selection.dropdown, .ui.selection.dropdown:hover, .ui.selection.dropdown:focus {
+  background: var(--color-bg);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+.ui.message { background: var(--color-info-bg); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border) inset; }
+.ui.negative.message { background: var(--color-danger-bg); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-danger) inset; }
+.ui.basic.red.label { background: transparent !important; color: var(--color-danger) !important; border-color: var(--color-danger) !important; }
+.ui.dimmer { background: var(--color-backdrop); }
+.ui.modal, .ui.modal > .header, .ui.modal > .content, .ui.modal > .actions { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); }
+
+/* Interruptores de la barra superior: además del color, el ícono cambia (encendido/apagado). */
+.ui.button.switch[aria-checked='true'] { box-shadow: 0 0 0 1px var(--color-accent) inset; }
+
 /* Foco visible para teclado en todo lo interactivo. */
 button:focus-visible, input:focus-visible, select:focus-visible {
   outline: 3px solid var(--color-focus) !important;
@@ -76,12 +82,14 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 @media (max-width: 700px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: 'top' 'canvas' 'props' 'tools';
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'top' 'help' 'canvas' 'props' 'tools';
     padding: var(--space-1);
     gap: var(--space-1);
   }
-  .topbar .btn-text, .ui.button.tool kbd { display: none; }
+  .topbar .btn-text, .save-button .soon, .ui.button.tool kbd { display: none; }
+  .topbar, .topbar-group { gap: var(--space-1); }
+  .help-line { font-size: 0.8rem; }
   .topbar .ui.icon.button > .icon { margin: 0; }
   .tools { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
   .ui.button.tool { flex: 0 0 auto; flex-direction: column; gap: var(--space-1); min-width: 4.5rem; padding: var(--space-2); font-size: 0.75rem; text-align: center; }
@@ -89,34 +97,76 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 /* ---------- Lienzo ---------- */
-.canvas {
+.canvas-wrap {
+  position: relative;
   flex: 1;
-  width: 100%;
-  height: 100%;
+  min-width: 0;
+  min-height: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--color-canvas);
+  overflow: hidden;
+}
+/* Absoluto: así su tamaño no depende de la proporción del viewBox. */
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   touch-action: none;
   user-select: none;
 }
-.seg { stroke: var(--color-line); stroke-width: var(--line-width); vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.seg { stroke: var(--color-line); stroke-width: var(--line-width); vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 .seg.selected { stroke: var(--color-selected); stroke-width: var(--line-width-bold); }
 .seg.conflict { stroke: var(--color-conflict); stroke-width: var(--line-width-bold); }
-.hit { stroke: transparent; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
+.hit { stroke: transparent; stroke-width: var(--hit-width); vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
 circle.hit { fill: none; }
-.stroke { fill: none; stroke: var(--color-preview); stroke-width: var(--line-width); vector-effect: non-scaling-stroke; }
-.label { text-anchor: middle; fill: var(--color-label); stroke: var(--color-surface); stroke-width: 4px; paint-order: stroke; vector-effect: non-scaling-stroke; pointer-events: none; }
-.label.approx { fill: var(--color-approx); font-style: italic; }
-.shape { fill: none; stroke: var(--color-line); stroke-width: var(--line-width); vector-effect: non-scaling-stroke; }
+.stroke { fill: none; stroke: var(--color-preview); stroke-width: var(--line-width); vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.selection-rect { fill: var(--color-selection-fill); stroke: var(--color-selected); stroke-width: 1px; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.canvas.tool-select .hit { cursor: move; }
+.hit-area { fill: transparent; stroke: none; cursor: pointer; }
+.tick { stroke: var(--color-line); stroke-width: var(--tick-width); vector-effect: non-scaling-stroke; stroke-linecap: round; pointer-events: none; }
+.tick.selected { stroke: var(--color-selected); }
+.tick.conflict { stroke: var(--color-conflict); }
+/* Vértices: borde del color del trazo y centro del color del fondo. Seleccionados: más grandes y rellenos (no solo color). */
+.node { fill: var(--color-node-fill); stroke: var(--color-line); stroke-width: var(--node-border-width); vector-effect: non-scaling-stroke; pointer-events: none; }
+.node.selected { fill: var(--color-selected); stroke: var(--color-selected); }
+/* Etiquetas de medida: caja redondeada con texto; las estimadas (≈) más tenues y con borde punteado. */
+.measure-label.clickable { cursor: pointer; }
+.measure-label rect { fill: var(--color-label-bg); }
+.measure-label text { fill: var(--color-label-text); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.measure-label.approx rect { fill: var(--color-label-approx-bg); stroke: var(--color-label-approx-border); stroke-width: 1px; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.measure-label.approx text { fill: var(--color-approx); }
+.shape { fill: none; stroke: var(--color-line); stroke-width: var(--line-width); vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .shape.selected { stroke: var(--color-selected); stroke-width: var(--line-width-bold); }
 .radius { stroke: var(--color-preview); stroke-width: 1px; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; pointer-events: none; }
-.opening { stroke-width: 7px; vector-effect: non-scaling-stroke; }
+.opening { stroke-width: var(--opening-width); vector-effect: non-scaling-stroke; stroke-linecap: round; }
 .opening.door { stroke: var(--color-door); }
 .opening.window { stroke: var(--color-window); }
 .opening.selected { stroke: var(--color-selected); }
 .free-text { fill: var(--color-text); cursor: pointer; }
 .free-text.selected { fill: var(--color-selected); font-weight: bold; }
-.canvas.tool-erase .hit, .canvas.tool-erase .free-text { cursor: not-allowed; }
-.canvas-wrap { position: relative; flex: 1; display: flex; min-width: 0; min-height: 0; }
+.canvas.tool-erase .hit, .canvas.tool-erase .hit-area, .canvas.tool-erase .free-text { cursor: not-allowed; }
 .canvas.panning { cursor: grab; }
 .ui.icon.button.fit-button { position: absolute; right: var(--space-2); bottom: var(--space-2); margin: 0; min-width: var(--touch-size); min-height: var(--touch-size); }
+
+/* Cuadrícula: patrón SVG en unidades del lienzo; el grosor se divide por el zoom (--zoom) para verse constante. */
+.grid { pointer-events: none; }
+.grid-minor { fill: none; stroke: var(--color-grid-minor); stroke-width: calc(var(--grid-minor-width) / var(--zoom)); }
+.grid-major { fill: none; stroke: var(--color-grid-major); stroke-width: calc(var(--grid-major-width) / var(--zoom)); }
+.grid-label { position: absolute; left: var(--space-2); bottom: var(--space-2); color: var(--color-muted); font-size: 0.8rem; pointer-events: none; }
+
+/* Pantallas anchas: una sola fila, Guardar a la derecha. Los textos se ocultan a medida que falta espacio (el nombre sigue en aria-label y title). */
+@media (min-width: 701px) {
+  .topbar, .topbar-group { flex-wrap: nowrap; }
+}
+@media (max-width: 1500px) {
+  .topbar .ui.button.switch .btn-text { display: none; }
+}
+@media (max-width: 1200px) {
+  .topbar .btn-text { display: none; }
+  .topbar .ui.icon.button > .icon { margin: 0; }
+}
+@media (max-width: 900px) {
+  .save-button .soon { display: none; }
+}
