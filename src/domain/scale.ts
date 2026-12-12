@@ -3,11 +3,12 @@
 import { isValidMeasure, segmentLength, setMeasure } from './plan'
 import type { Plan, Scale } from './plan'
 import { straighten } from './straighten'
+import { LENGTH_EPSILON } from './tolerances'
 import { formatMeasure } from './units'
 import type { DisplayUnit } from './units'
 
 /** Largo mínimo (en unidades) para poder sacar una escala de un segmento. */
-const MIN_LENGTH = 1e-6
+const MIN_LENGTH = LENGTH_EPSILON
 
 export type MeasureResult =
   { ok: true; plan: Plan } | { ok: false; reason: 'invalid' } | { ok: false; reason: 'conflict'; conflicts: string[] }

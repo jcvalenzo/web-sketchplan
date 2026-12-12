@@ -1,0 +1,82 @@
+{
+  "version": 3,
+  "points": [
+    {
+      "id": "p1",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "p2",
+      "x": 300,
+      "y": 0
+    },
+    {
+      "id": "p3",
+      "x": 300,
+      "y": 200
+    },
+    {
+      "id": "p4",
+      "x": 0,
+      "y": 200
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1",
+      "start": "p1",
+      "end": "p2",
+      "measure": 3000
+    },
+    {
+      "id": "s2",
+      "start": "p2",
+      "end": "p3"
+    },
+    {
+      "id": "s3",
+      "start": "p3",
+      "end": "p4"
+    },
+    {
+      "id": "s4",
+      "start": "p4",
+      "end": "p1"
+    }
+  ],
+  "circles": [
+    {
+      "id": "c1",
+      "center": {
+        "x": 150,
+        "y": 100
+      },
+      "radius": 50,
+      "measure": 500
+    }
+  ],
+  "openings": [
+    {
+      "id": "o1",
+      "kind": "door",
+      "segmentId": "s3",
+      "t": 0.5,
+      "width": 900
+    }
+  ],
+  "texts": [
+    {
+      "id": "t1",
+      "at": {
+        "x": 20,
+        "y": 30
+      },
+      "text": "Cocina"
+    }
+  ],
+  "scale": {
+    "segmentId": "s1",
+    "mmPerUnit": 10
+  }
+}

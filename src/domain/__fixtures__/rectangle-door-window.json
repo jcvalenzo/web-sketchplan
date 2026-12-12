@@ -1,0 +1,71 @@
+{
+  "version": 3,
+  "points": [
+    {
+      "id": "p1",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "p2",
+      "x": 5000,
+      "y": 0
+    },
+    {
+      "id": "p3",
+      "x": 5000,
+      "y": 4000
+    },
+    {
+      "id": "p4",
+      "x": 0,
+      "y": 4000
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1",
+      "start": "p1",
+      "end": "p2",
+      "measure": 5000
+    },
+    {
+      "id": "s2",
+      "start": "p2",
+      "end": "p3",
+      "measure": 4000
+    },
+    {
+      "id": "s3",
+      "start": "p3",
+      "end": "p4"
+    },
+    {
+      "id": "s4",
+      "start": "p4",
+      "end": "p1"
+    }
+  ],
+  "circles": [],
+  "openings": [
+    {
+      "id": "o1",
+      "kind": "door",
+      "segmentId": "s1",
+      "t": 0.25,
+      "width": 800
+    },
+    {
+      "id": "o2",
+      "kind": "window",
+      "segmentId": "s2",
+      "t": 0.5,
+      "width": 1200
+    }
+  ],
+  "texts": [],
+  "scale": {
+    "segmentId": "s1",
+    "mmPerUnit": 1
+  }
+}

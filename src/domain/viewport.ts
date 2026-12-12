@@ -1,5 +1,7 @@
 // Vista del lienzo: qué parte del plano se ve y con qué zoom. TypeScript puro: sin React ni DOM.
 // "Pantalla" son píxeles relativos a la esquina superior izquierda del lienzo; "mundo" son unidades del lienzo.
+import { distance } from './geometry/segment'
+import { EPSILON, MAX_ZOOM, MIN_ZOOM } from './tolerances'
 import type { Vec } from './plan'
 
 /** Esquina superior izquierda visible (en el mundo) y píxeles de pantalla por unidad del lienzo. */
@@ -21,9 +23,7 @@ export interface Bounds {
   maxY: number
 }
 
-/** Límites del zoom, en píxeles por unidad del lienzo (sin escala, 1 unidad = 1 mm). */
-export const MIN_ZOOM = 0.002
-export const MAX_ZOOM = 5
+export { MAX_ZOOM, MIN_ZOOM }
 
 export function clampZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return MIN_ZOOM
@@ -55,8 +55,8 @@ export function panBy(v: Viewport, dx: number, dy: number): Viewport {
  * entre los dedos y el punto del mundo que estaba entre ellos sigue al punto medio actual.
  */
 export function pinch(start: Viewport, from: [Vec, Vec], to: [Vec, Vec]): Viewport {
-  const d0 = Math.hypot(from[1].x - from[0].x, from[1].y - from[0].y)
-  const d1 = Math.hypot(to[1].x - to[0].x, to[1].y - to[0].y)
+  const d0 = distance(from[0], from[1])
+  const d1 = distance(to[0], to[1])
   const zoom = clampZoom(d0 > 0 ? (start.zoom * d1) / d0 : start.zoom)
   const world = screenToWorld(start, midpoint(from[0], from[1]))
   const mid = midpoint(to[0], to[1])
@@ -67,8 +67,8 @@ export function pinch(start: Viewport, from: [Vec, Vec], to: [Vec, Vec]): Viewpo
 export function fitBounds(b: Bounds, size: Size, marginPx = 0): Viewport {
   const w = Math.max(size.w - 2 * marginPx, 1)
   const h = Math.max(size.h - 2 * marginPx, 1)
-  const bw = Math.max(b.maxX - b.minX, 1e-9)
-  const bh = Math.max(b.maxY - b.minY, 1e-9)
+  const bw = Math.max(b.maxX - b.minX, EPSILON)
+  const bh = Math.max(b.maxY - b.minY, EPSILON)
   const zoom = clampZoom(Math.min(w / bw, h / bh))
   return {
     x: (b.minX + b.maxX) / 2 - size.w / 2 / zoom,

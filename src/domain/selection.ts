@@ -1,7 +1,9 @@
 // Selección por rectángulo y movimiento de vértices. TypeScript puro: sin React ni DOM.
+import { distance } from './geometry/segment'
 import { isValidMeasure, segmentLength } from './plan'
 import type { Plan, Vec } from './plan'
 import { straighten } from './straighten'
+import { LENGTH_EPSILON } from './tolerances'
 
 /** Vértices y segmentos elegidos juntos (selección múltiple). */
 export interface Selection {
@@ -12,7 +14,7 @@ export interface Selection {
 export const EMPTY_SELECTION: Selection = { pointIds: [], segmentIds: [] }
 
 /** Largo mínimo (unidades del lienzo) que puede quedar en el segmento de referencia de la escala. */
-const MIN_LENGTH = 1e-6
+const MIN_LENGTH = LENGTH_EPSILON
 
 /** Vértices dentro del rectángulo de esquinas a y b (bordes incluidos) y segmentos con ambos extremos dentro. */
 export function selectInRect(plan: Plan, a: Vec, b: Vec): Selection {
@@ -53,7 +55,7 @@ export function nearestPoint(plan: Plan, pointIds: readonly string[], p: Vec): V
   let best: Vec | undefined
   let bestDist = Infinity
   for (const q of plan.points) {
-    const d = Math.hypot(q.x - p.x, q.y - p.y)
+    const d = distance(q, p)
     if (ids.has(q.id) && d < bestDist) {
       best = { x: q.x, y: q.y }
       bestDist = d

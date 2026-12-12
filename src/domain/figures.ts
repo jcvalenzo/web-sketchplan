@@ -1,8 +1,10 @@
 // Figuras (rectángulo, círculo), puertas y ventanas, textos y borrado de elementos.
 // TypeScript puro: sin React ni DOM. Coordenadas en unidades del lienzo, medidas en mm.
-import { addPolyline, idCounter, isValidMeasure, segmentEnds, segmentLength } from './plan'
+import { closestPoint, distance, midpoint, pointAt, segmentBounds, segmentLength as shapeLength } from './geometry/segment'
+import { addPolyline, idCounter, isValidMeasure, segmentLength, segmentShape } from './plan'
 import type { Opening, OpeningKind, Plan, Vec } from './plan'
 import { firstScale } from './scale'
+import { LENGTH_EPSILON } from './tolerances'
 
 export type EditResult = { ok: true; plan: Plan; id?: string } | { ok: false; error: string }
 
@@ -12,9 +14,7 @@ export const DEFAULT_OPENING_MM: Record<OpeningKind, number> = { door: 800, wind
 /** Largo máximo de un texto. */
 export const MAX_TEXT_LENGTH = 100
 
-export function distance(a: Vec, b: Vec): number {
-  return Math.hypot(b.x - a.x, b.y - a.y)
-}
+export { distance }
 
 const isFiniteVec = (v: Vec) => Number.isFinite(v.x) && Number.isFinite(v.y)
 
@@ -63,13 +63,9 @@ export function setCircleMeasure(plan: Plan, circleId: string, mm: unknown): Edi
 export function findSegmentAt(plan: Plan, p: Vec, tolerance: number): { segmentId: string; t: number } | null {
   let best: { segmentId: string; t: number; d: number } | null = null
   for (const s of plan.segments) {
-    const ends = segmentEnds(plan, s.id)
-    if (!ends) continue
-    const [a, b] = ends
-    const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2
-    if (len2 === 0) continue
-    const t = Math.min(1, Math.max(0, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / len2))
-    const d = distance(p, { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) })
+    const shape = segmentShape(plan, s.id)
+    if (!shape || shapeLength(shape) === 0) continue
+    const { t, distance: d } = closestPoint(shape, p)
     if (d <= tolerance && (!best || d < best.d)) best = { segmentId: s.id, t, d }
   }
   return best && { segmentId: best.segmentId, t: best.t }
@@ -85,7 +81,7 @@ export function segmentLengthMm(plan: Plan, segmentId: string): number | undefin
 
 function checkWidth(width: unknown, segmentMm: number): string | null {
   if (!isValidMeasure(width)) return 'Ancho no válido.'
-  if (width > segmentMm + 1e-6) return 'No puede ser más ancha que su línea.'
+  if (width > segmentMm + LENGTH_EPSILON) return 'No puede ser más ancha que su línea.'
   return null
 }
 
@@ -119,14 +115,12 @@ export function setOpeningWidth(plan: Plan, openingId: string, widthMm: unknown)
 
 /** Extremos de una puerta o ventana, calculados desde su segmento (por eso lo sigue si se mueve). */
 export function openingEnds(plan: Plan, opening: Opening): [Vec, Vec] | undefined {
-  const ends = segmentEnds(plan, opening.segmentId)
+  const shape = segmentShape(plan, opening.segmentId)
   const segmentMm = segmentLengthMm(plan, opening.segmentId)
-  if (!ends || !segmentMm) return undefined
-  const [a, b] = ends
+  if (!shape || !segmentMm) return undefined
   const f = Math.min(1, opening.width / segmentMm)
   const t = Math.min(1 - f / 2, Math.max(f / 2, opening.t))
-  const at = (k: number): Vec => ({ x: a.x + k * (b.x - a.x), y: a.y + k * (b.y - a.y) })
-  return [at(t - f / 2), at(t + f / 2)]
+  return [pointAt(shape, t - f / 2), pointAt(shape, t + f / 2)]
 }
 
 /** Valida un texto: debe ser texto, no vacío y de hasta MAX_TEXT_LENGTH caracteres. Se guarda literal. */
@@ -183,8 +177,8 @@ export function removeElement(plan: Plan, id: string): Plan {
 
 /** Marca corta perpendicular al segmento a-b en su punto medio, de largo 2 × `half`. */
 export function midpointTick(a: Vec, b: Vec, half: number): [Vec, Vec] {
-  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-  const len = distance(a, b)
+  const mid = midpoint({ a, b })
+  const len = shapeLength({ a, b })
   if (!(len > 0)) return [mid, mid]
   const nx = (-(b.y - a.y) / len) * half
   const ny = ((b.x - a.x) / len) * half
@@ -205,8 +199,15 @@ export function segmentAtVertex(plan: Plan, pointId: string, selectedId: string 
 
 /** Caja que contiene todo lo dibujado, o null si el plano está vacío. */
 export function planBounds(plan: Plan): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  const segmentBoxes = plan.segments.flatMap((s) => {
+    const shape = segmentShape(plan, s.id)
+    if (!shape) return []
+    const b = segmentBounds(shape)
+    return [[b.minX, b.minY, b.maxX, b.maxY]]
+  })
   const boxes = [
     ...plan.points.map((p) => [p.x, p.y, p.x, p.y]),
+    ...segmentBoxes,
     ...plan.circles.map((c) => [c.center.x - c.radius, c.center.y - c.radius, c.center.x + c.radius, c.center.y + c.radius]),
     ...plan.texts.map((t) => [t.at.x, t.at.y, t.at.x, t.at.y]),
   ]

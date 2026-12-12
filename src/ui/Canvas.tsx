@@ -2,12 +2,15 @@ import { useCallback, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
 import { Maximize } from 'lucide-react'
 import { midpointTick, openingEnds, planBounds, segmentAtVertex } from '../domain/figures'
+import { midpoint } from '../domain/geometry/segment'
+import { classifyGesture } from '../domain/gesture'
 import { gridLabel, gridStep, snapStep, visibleGrid } from '../domain/grid'
 import type { Plan, Vec } from '../domain/plan'
 import { circleLabel, segmentLabel } from '../domain/scale'
 import { nearestPoint, pointsToMove, translatePoints } from '../domain/selection'
 import type { Selection } from '../domain/selection'
 import { dragDelta, snapPoint } from '../domain/snap'
+import { NODE_HIT_PX, SNAP_CAPTURE_PX, TICK_HIT_PX } from '../domain/tolerances'
 import { picksElements, snapsToGrid } from '../domain/tools'
 import type { Tool } from '../domain/tools'
 import type { DisplayUnit } from '../domain/units'
@@ -23,19 +26,13 @@ const VIEW_MARGIN = 500
 /** Tamaño supuesto del lienzo hasta medirlo (y en pruebas sin layout). */
 const FALLBACK_SIZE: Size = { w: 1000, h: 700 }
 const FIT_MARGIN_PX = 16
-/** Tamaños en píxeles de pantalla: radio del vértice (normal y seleccionado), su área de toque y la de la marca. */
+/** Radio del vértice en píxeles de pantalla, normal y seleccionado (las áreas de toque están en tolerances.ts). */
 const NODE_PX = 4
 const NODE_SELECTED_PX = 6
-const NODE_HIT_PX = 16
-const TICK_HIT_PX = 14
-/** Distancia de captura de vértices al ajustar, en px. */
-const SNAP_CAPTURE_PX = 12
-/** Cuánto (px) hay que arrastrar un elemento para que empiece a moverse; menos es solo un toque. */
-const DRAG_START_PX = 4
 
 /** Desplazamiento, pellizco o arrastre de vértices en curso (el dibujo en curso vive en `stroke`). */
 type ViewGesture =
-  | { kind: 'pan'; last: Vec }
+  | { kind: 'pan'; start: Viewport; from: Vec }
   | { kind: 'pinch'; start: Viewport; from: [Vec, Vec] }
   | { kind: 'move'; pointIds: string[]; anchor: Vec; start: Vec; dragging: boolean }
 
@@ -164,7 +161,7 @@ export function Canvas(props: CanvasProps) {
       setStroke(null)
       setDrag(null)
     } else if (e.button === 1 || (e.button === 0 && spaceHeld)) {
-      gesture.current = { kind: 'pan', last: s }
+      gesture.current = { kind: 'pan', start: viewport, from: s }
     } else {
       return
     }
@@ -188,16 +185,14 @@ export function Canvas(props: CanvasProps) {
       const [a, b] = touches.current.values()
       if (a && b) setViewport(pinch(g.start, g.from, [a, b]))
     } else if (g?.kind === 'move') {
-      if (!g.dragging && Math.hypot(s.x - g.start.x, s.y - g.start.y) < DRAG_START_PX) return
+      if (!g.dragging && classifyGesture(g.start, s) === 'tap') return
       g.dragging = true
       const pointer = { x: (s.x - g.start.x) * unitsPerPx, y: (s.y - g.start.y) * unitsPerPx }
       const opts = snap && !e.altKey ? snapOptions(new Set(g.pointIds)) : null
       setDrag({ pointIds: g.pointIds, delta: dragDelta(g.anchor, pointer, opts) })
     } else if (g?.kind === 'pan') {
-      const dx = s.x - g.last.x
-      const dy = s.y - g.last.y
-      g.last = s
-      setViewport((v) => panBy(v, dx, dy))
+      // Desde la vista al empezar más el desplazamiento total: sin deriva.
+      setViewport(panBy(g.start, s.x - g.from.x, s.y - g.from.y))
     } else if (stroke && e.isPrimary) {
       setAltHeld(e.altKey)
       setStroke([...stroke, screenToWorld(viewport, s)])
@@ -257,6 +252,7 @@ export function Canvas(props: CanvasProps) {
           const b = byId.get(s.end)
           if (!a || !b) return null
           const [t1, t2] = midpointTick(a, b, TICK_PX * unitsPerPx)
+          const mid = midpoint({ a, b })
           return (
             <g key={s.id}>
               <line className={cls('seg', s.id)} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
@@ -270,13 +266,7 @@ export function Canvas(props: CanvasProps) {
                 onPointerDown={pick(s.id, { kind: 'segment', id: s.id })}
               />
               <line className={cls('tick', s.id)} x1={t1.x} y1={t1.y} x2={t2.x} y2={t2.y} />
-              <circle
-                className="hit-area"
-                cx={(a.x + b.x) / 2}
-                cy={(a.y + b.y) / 2}
-                r={TICK_HIT_PX * unitsPerPx}
-                onPointerDown={editMeasure(s.id)}
-              />
+              <circle className="hit-area" cx={mid.x} cy={mid.y} r={TICK_HIT_PX * unitsPerPx} onPointerDown={editMeasure(s.id)} />
             </g>
           )
         })}

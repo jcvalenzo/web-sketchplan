@@ -6,7 +6,9 @@ import { addPolyline, clearPlan, createEmptyPlan, isEmptyPlan } from '../domain/
 import type { Plan, Vec } from '../domain/plan'
 import { applyMeasure } from '../domain/scale'
 import { EMPTY_SELECTION, movePoints, selectInRect } from '../domain/selection'
+import { classifyGesture } from '../domain/gesture'
 import { simplifyStroke } from '../domain/simplify'
+import { CLOSE_PX, OPENING_HIT_PX, SIMPLIFY_PX } from '../domain/tolerances'
 import { straighten } from '../domain/straighten'
 import { TOOL_INFO } from '../domain/tools'
 import type { Tool } from '../domain/tools'
@@ -18,12 +20,6 @@ import { ToolPanel } from './ToolPanel'
 import { TopBar } from './TopBar'
 import { usePreferences } from './usePreferences'
 import { useShortcuts } from './useShortcuts'
-
-/** Tolerancia de simplificación y distancia para cerrar un trazo, en píxeles de pantalla. */
-const SIMPLIFY_PX = 8
-const CLOSE_PX = 25
-/** Distancia máxima (px) entre el toque y una línea para colocar una puerta o ventana. */
-const HIT_PX = 12
 
 interface AppProps {
   /** Plano inicial; por defecto vacío. */
@@ -79,7 +75,7 @@ export function App({ initialPlan }: AppProps) {
   function handleGesture(points: Vec[], unitsPerPx: number, raw: Vec[]) {
     const first = points[0]
     const last = points[points.length - 1]
-    const isTap = distance(first, last) < SIMPLIFY_PX * unitsPerPx
+    const isTap = classifyGesture(first, last, unitsPerPx) === 'tap'
     switch (tool) {
       case 'freehand':
         return handleStroke(raw, unitsPerPx)
@@ -92,8 +88,8 @@ export function App({ initialPlan }: AppProps) {
       case 'door':
       case 'window': {
         // Si el punto ajustado queda lejos de toda línea, se usa el punto tocado.
-        const placed = addOpening(plan, tool, first, HIT_PX * unitsPerPx)
-        return apply(placed.ok ? placed : addOpening(plan, tool, raw[0], HIT_PX * unitsPerPx))
+        const placed = addOpening(plan, tool, first, OPENING_HIT_PX * unitsPerPx)
+        return apply(placed.ok ? placed : addOpening(plan, tool, raw[0], OPENING_HIT_PX * unitsPerPx))
       }
       case 'text':
         apply(addText(plan, first, 'Texto'))

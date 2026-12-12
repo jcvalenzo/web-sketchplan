@@ -1,14 +1,6 @@
 // Simplificación de trazos con Ramer-Douglas-Peucker.
+import { distance, distanceToSegment } from './geometry/segment'
 import type { Vec } from './plan'
-
-function distanceToSegment(p: Vec, a: Vec, b: Vec): number {
-  const dx = b.x - a.x
-  const dy = b.y - a.y
-  const len2 = dx * dx + dy * dy
-  if (len2 === 0) return Math.hypot(p.x - a.x, p.y - a.y)
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
-}
 
 /** Devuelve los vértices que quedan tras simplificar con tolerancia `epsilon`. */
 export function rdp(points: Vec[], epsilon: number): Vec[] {
@@ -21,7 +13,7 @@ export function rdp(points: Vec[], epsilon: number): Vec[] {
     let maxD = -1
     let index = -1
     for (let k = i + 1; k < j; k++) {
-      const d = distanceToSegment(points[k], points[i], points[j])
+      const d = distanceToSegment({ a: points[i], b: points[j] }, points[k])
       if (d > maxD) {
         maxD = d
         index = k
@@ -50,7 +42,7 @@ export function simplifyStroke(raw: Vec[], epsilon: number, closeDistance: numbe
   if (vertices.length >= 4) {
     const first = vertices[0]
     const last = vertices[vertices.length - 1]
-    if (Math.hypot(last.x - first.x, last.y - first.y) <= closeDistance) {
+    if (distance(first, last) <= closeDistance) {
       vertices = vertices.slice(0, -1)
       closed = true
     }

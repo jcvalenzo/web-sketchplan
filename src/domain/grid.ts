@@ -1,4 +1,5 @@
 // Paso de la cuadrícula según el zoom y la escala. TypeScript puro: sin React ni DOM.
+import { EPSILON, MIN_VISIBLE_GRID_PX } from './tolerances'
 import { formatMeasure } from './units'
 import type { DisplayUnit } from './units'
 
@@ -28,7 +29,7 @@ export function gridStep(zoom: number, mmPerUnit: number | undefined): GridStep 
   for (let exp = Math.floor(Math.log10(target)); ; exp++) {
     for (const m of [1, 2, 5]) {
       const mm = roundStep(m, exp)
-      if (mm >= target * (1 - 1e-9)) {
+      if (mm >= target * (1 - EPSILON)) {
         const majorMm = roundStep(m === 2 ? 1 : m, exp + 1)
         return { minor: mm / mmPerUnit, major: majorMm / mmPerUnit, minorMm: mm }
       }
@@ -36,16 +37,13 @@ export function gridStep(zoom: number, mmPerUnit: number | undefined): GridStep 
   }
 }
 
-/** Debajo de este tamaño en pantalla (px) las líneas de la cuadrícula se omiten: serían una mancha. */
-export const MIN_VISIBLE_PX = 4
-
 /**
  * Qué líneas dibujar con este zoom: si el cuadro menor queda muy chico se dibujan solo las mayores
  * (minor = major), y si también las mayores, nada. Solo pasa con el paso fijo sin escala.
  */
 export function visibleGrid(step: GridStep, zoom: number): { minor: number; major: number } | null {
-  if (step.major * zoom < MIN_VISIBLE_PX) return null
-  return { minor: step.minor * zoom < MIN_VISIBLE_PX ? step.major : step.minor, major: step.major }
+  if (step.major * zoom < MIN_VISIBLE_GRID_PX) return null
+  return { minor: step.minor * zoom < MIN_VISIBLE_GRID_PX ? step.major : step.minor, major: step.major }
 }
 
 /** Paso para el ajuste: el cuadro menor visible con este zoom (o el mayor si las menores no se dibujan). */

@@ -80,6 +80,8 @@ Otros atajos:
 - Al mover se aplica el ajuste a la cuadrícula (o a otro vértice) sobre el vértice más cercano al puntero; `Alt` lo evita.
 - Las medidas se respetan como al medir: si el movimiento estira la línea de referencia, la escala se recalcula;
   si deja medidas incompatibles, se marcan en rojo y el plano no cambia. Cada arrastre se deshace de una vez.
+- Un movimiento de menos de 6 px es un toque, no un arrastre (zona muerta). Vale igual al dibujar: un toque
+  con Línea, Rectángulo o Círculo no dibuja nada.
 - La selección múltiple no incluye círculos ni textos.
 
 ### Trazos, vértices y marcas
@@ -127,6 +129,7 @@ Otros atajos:
   Sin escala se usa 1 mm por unidad.
 - Formato automático: menos de 1 m se muestra en cm, desde 1 m en m (2 decimales como máximo).
   El selector "Unidad" de la barra superior fuerza cm o m en todo el plano. Todo se guarda en mm.
+- Las medidas que escribes se redondean al milímetro.
 
 ### Barra superior y línea de ayuda
 
@@ -145,6 +148,17 @@ Otros atajos:
 
 ## Estructura
 
+- `src/domain/tolerances.ts`: todas las tolerancias con nombre (zona muerta de arrastre, captura del ajuste,
+  áreas de toque, ángulos de enderezado, redondeos, márgenes numéricos y límites del zoom). Ningún otro
+  archivo repite esos números.
+- `src/domain/planFormat.ts`: formato guardado del plano. Cada versión tiene un número y una migración
+  por cada salto (hoy la 1 pasa a la 3; la 2 no se publicó). Al cargar se migra y después se valida de forma
+  estricta; una versión mayor a la soportada se rechaza. `src/domain/__fixtures__/` tiene planos de
+  referencia (rectángulo de 4000 × 3000 mm, forma en L, rectángulo con puerta y ventana, y una copia del
+  formato v3 que se conserva cuando cambie el formato); sus pruebas verifican área, perímetro y medidas.
+- `src/domain/geometry/polygon.ts`: área y perímetro de un contorno cerrado (por ahora solo lo usan las pruebas).
+- `src/domain/geometry/segment.ts`: toda la geometría de un segmento (largo, punto en una posición, punto
+  medio, caja, distancia y prueba de toque). El resto del código la usa en vez de calcular por su cuenta.
 - `src/domain/`: lógica pura sin React ni DOM, con sus pruebas: modelo en mm, escala, unidades, figuras,
   puertas y ventanas, textos, simplificación, enderezado, historial, vista (zoom), cuadrícula, ajuste,
   etiquetas, selección y movimiento. `tools.ts` reúne todo lo que se sabe de cada herramienta (nombre, atajo,
@@ -159,6 +173,28 @@ Otros atajos:
     los valores por defecto). `useShortcuts.ts`: atajos de teclado.
   - `theme.css` es el único archivo de tema (todos los colores, grosores y espaciados como variables CSS;
     hoy solo oscuro) y `styles.css` solo usa esas variables.
+
+## Soporte de arcos
+
+Qué partes del programa entienden segmentos curvos (arcos). Se actualiza en cada fase. Hoy todos los
+segmentos son rectos: las funciones de geometría aceptan la curvatura, pero todavía no la usan.
+
+| Función                                    | Arcos      |
+| ------------------------------------------ | ---------- |
+| Geometría de segmento (`segment.ts`)       | no         |
+| Largo, medidas y escala                    | no         |
+| Etiquetas de medida y marca del medio      | no         |
+| Puertas y ventanas (posición y colocación) | no         |
+| Selección por toque en el lienzo           | no         |
+| Selección por rectángulo                   | no         |
+| Ajuste a cuadrícula                        | no         |
+| Mover vértices                             | no         |
+| Enderezar                                  | no         |
+| Ajustar a pantalla (caja del dibujo)       | no         |
+| Área y perímetro (solo en pruebas)         | no         |
+| Habitaciones (detección)                   | no existe  |
+| Exportación                                | no existe  |
+| Materiales                                 | no existen |
 
 ## Limitaciones conocidas
 

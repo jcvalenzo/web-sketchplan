@@ -1,4 +1,5 @@
 // Ajuste de puntos a la cuadrícula o a vértices existentes. TypeScript puro: sin React ni DOM.
+import { distance } from './geometry/segment'
 import type { Vec } from './plan'
 import { snapsToGrid } from './tools'
 import type { Tool } from './tools'
@@ -26,7 +27,7 @@ export function snapToGridOrVertex(p: Vec, o: Pick<SnapOptions, 'step' | 'vertic
   let best: Vec | null = null
   let bestDist = o.capture
   for (const v of o.vertices) {
-    const d = Math.hypot(v.x - p.x, v.y - p.y)
+    const d = distance(v, p)
     if (d <= bestDist) {
       best = v
       bestDist = d

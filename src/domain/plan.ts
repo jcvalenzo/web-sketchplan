@@ -1,6 +1,8 @@
 // Modelo del plano. TypeScript puro: sin React ni DOM.
 // Las coordenadas están en unidades del lienzo. Las medidas están en milímetros.
 // La escala (mm por unidad) convierte una cosa en la otra.
+import { segmentLength as shapeLength } from './geometry/segment'
+import type { SegmentShape } from './geometry/segment'
 
 /** Versión del formato del plano, para migraciones futuras. */
 export const PLAN_VERSION = 3
@@ -133,10 +135,14 @@ export function setMeasure(plan: Plan, segmentId: string, mm: number | undefined
 
 /** Largo dibujado de un segmento, en unidades del lienzo. */
 export function segmentLength(plan: Plan, segmentId: string): number | undefined {
+  const shape = segmentShape(plan, segmentId)
+  return shape && shapeLength(shape)
+}
+
+/** Forma de un segmento (extremos y flecha) para las funciones de geometría. */
+export function segmentShape(plan: Plan, segmentId: string): SegmentShape | undefined {
   const ends = segmentEnds(plan, segmentId)
-  if (!ends) return undefined
-  const [a, b] = ends
-  return Math.hypot(b.x - a.x, b.y - a.y)
+  return ends && { a: ends[0], b: ends[1] }
 }
 
 /** Puntos inicial y final de un segmento. */

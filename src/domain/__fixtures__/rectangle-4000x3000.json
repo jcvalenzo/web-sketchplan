@@ -1,0 +1,58 @@
+{
+  "version": 3,
+  "points": [
+    {
+      "id": "p1",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "p2",
+      "x": 2000,
+      "y": 0
+    },
+    {
+      "id": "p3",
+      "x": 2000,
+      "y": 1500
+    },
+    {
+      "id": "p4",
+      "x": 0,
+      "y": 1500
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1",
+      "start": "p1",
+      "end": "p2",
+      "measure": 4000
+    },
+    {
+      "id": "s2",
+      "start": "p2",
+      "end": "p3",
+      "measure": 3000
+    },
+    {
+      "id": "s3",
+      "start": "p3",
+      "end": "p4",
+      "measure": 4000
+    },
+    {
+      "id": "s4",
+      "start": "p4",
+      "end": "p1",
+      "measure": 3000
+    }
+  ],
+  "circles": [],
+  "openings": [],
+  "texts": [],
+  "scale": {
+    "segmentId": "s1",
+    "mmPerUnit": 2
+  }
+}

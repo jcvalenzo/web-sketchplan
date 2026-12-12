@@ -12,12 +12,7 @@
 // unidades con la escala del plano.
 import type { Plan, Vec } from './plan'
 import { isValidMeasure } from './plan'
-
-/** Diferencia máxima (en grados) para considerar un segmento "casi" a 0°, 45° o 90°. */
-export const SNAP_TOLERANCE_DEG = 12
-
-/** Error máximo aceptado al verificar la solución (unidades del lienzo). */
-const RESIDUAL_TOLERANCE = 0.5
+import { EPSILON, STRAIGHTEN_RESIDUAL, STRAIGHTEN_ROUNDING, STRAIGHTEN_TOLERANCE_DEG } from './tolerances'
 
 const H = Math.SQRT1_2
 const DIRECTIONS: Array<{ deg: number; d: Vec }> = [
@@ -29,7 +24,7 @@ const DIRECTIONS: Array<{ deg: number; d: Vec }> = [
 ]
 
 /** Dirección de enderezado para un vector, o null si no está cerca de 0°, 45° ni 90°. */
-export function snapDirection(v: Vec, toleranceDeg = SNAP_TOLERANCE_DEG): Vec | null {
+export function snapDirection(v: Vec, toleranceDeg = STRAIGHTEN_TOLERANCE_DEG): Vec | null {
   if (Math.hypot(v.x, v.y) === 0) return null
   const angle = ((Math.atan2(v.y, v.x) * 180) / Math.PI + 180) % 180
   for (const { deg, d } of DIRECTIONS) {
@@ -125,7 +120,7 @@ export function straighten(plan: Plan): StraightenResult {
 }
 
 function round(v: number): number {
-  return Math.round(v * 10) / 10
+  return Math.round(v / STRAIGHTEN_ROUNDING) / (1 / STRAIGHTEN_ROUNDING)
 }
 
 /** Solución de mínimo desplazamiento, o null si las restricciones son incompatibles. */
@@ -151,7 +146,7 @@ function solve(constraints: SegmentConstraint[], x0: number[]): number[] | null 
     for (const [v, c] of row.terms) x[v] += c * y[k]
   })
 
-  const ok = rows.every((row) => Math.abs(apply(row, x) - row.rhs) <= RESIDUAL_TOLERANCE)
+  const ok = rows.every((row) => Math.abs(apply(row, x) - row.rhs) <= STRAIGHTEN_RESIDUAL)
   return ok ? x : null
 }
 
@@ -165,7 +160,7 @@ function solveSymmetric(M: number[][], r: number[]): number[] {
   for (let col = 0; col < n && rank < n; col++) {
     let best = rank
     for (let i = rank + 1; i < n; i++) if (Math.abs(a[i][col]) > Math.abs(a[best][col])) best = i
-    if (Math.abs(a[best][col]) <= 1e-9 * scale) continue
+    if (Math.abs(a[best][col]) <= EPSILON * scale) continue
     ;[a[rank], a[best]] = [a[best], a[rank]]
     const p = a[rank][col]
     for (let k = col; k <= n; k++) a[rank][k] /= p
