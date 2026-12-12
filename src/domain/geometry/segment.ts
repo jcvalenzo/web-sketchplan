@@ -1,16 +1,21 @@
 // Geometría de un segmento del plano: el único lugar donde se calcula. TypeScript puro: sin React ni DOM.
-// Coordenadas en unidades del lienzo.
+// Funciona en cualquier unidad (unidades del lienzo o mm): el resultado sale en la misma.
 //
 // Un segmento va de `a` a `b` y puede llevar una flecha (`sagitta`): la distancia perpendicular desde el
 // centro de la cuerda al arco, con signo para el lado. 0 o ausente = recta.
-// Por ahora todos los segmentos son rectos: la flecha se acepta en las firmas pero todavía no se usa
-// (los arcos llegan en una fase posterior sin cambiar a quienes llaman a estas funciones).
+// El plano todavía no guarda flechas: largo, puntos, caja y toque tratan el segmento como recto.
+// `arcOf` ya calcula el arco de una flecha (lo usa la exportación); el resto llega con los arcos en el plano.
+//
+// Signo de la flecha: positiva = el arco se abre hacia la normal izquierda (−dy, dx) de la dirección a → b.
+// Los ángulos se miden con atan2 en las mismas coordenadas del segmento.
 import type { Vec } from '../plan'
+
+const TAU = 2 * Math.PI
 
 export interface SegmentShape {
   a: Vec
   b: Vec
-  /** Flecha del arco, en unidades del lienzo. Aún sin uso: el segmento se trata como recto. */
+  /** Flecha del arco, en las mismas unidades que a y b. Solo la usa `arcOf` por ahora. */
   sagitta?: number
 }
 
@@ -78,4 +83,42 @@ export function distanceToSegment(s: SegmentShape, p: Vec): number {
 /** Prueba de toque: true si `p` está a `tolerance` o menos del segmento. */
 export function hitsSegment(s: SegmentShape, p: Vec, tolerance: number): boolean {
   return distanceToSegment(s, p) <= tolerance
+}
+
+/** Arco: el recorrido va de `startAngle` a `endAngle` con el ángulo creciendo (endAngle > startAngle). */
+export interface Arc {
+  center: Vec
+  radius: number
+  startAngle: number
+  endAngle: number
+}
+
+/**
+ * Arco de un segmento con flecha, o null si es recto: flecha 0, ausente o no finita, cuerda de largo 0,
+ * o flecha mayor que la mitad de la cuerda (no es un arco válido).
+ * Radio: r = (c²/4 + f²) / (2|f|), con c la cuerda y f la flecha.
+ */
+export function arcOf(s: SegmentShape): Arc | null {
+  const f = s.sagitta ?? 0
+  const chord = segmentLength(s)
+  if (!Number.isFinite(f) || f === 0 || chord === 0 || Math.abs(f) > chord / 2) return null
+  const r = ((chord * chord) / 4 + f * f) / (2 * Math.abs(f))
+  // Normal izquierda unitaria y vértice del arco (el punto medio del arco).
+  const n = { x: -(s.b.y - s.a.y) / chord, y: (s.b.x - s.a.x) / chord }
+  const mid = midpoint(s)
+  const apex = { x: mid.x + n.x * f, y: mid.y + n.y * f }
+  const toward = Math.sign(f)
+  const center = { x: apex.x - n.x * toward * r, y: apex.y - n.y * toward * r }
+  const angle = (p: Vec) => Math.atan2(p.y - center.y, p.x - center.x)
+  // Se recorre en sentido creciente desde el extremo que deja el vértice dentro del recorrido.
+  let start = angle(s.a)
+  let end = angle(s.b)
+  const sweep = (from: number, to: number) => (((to - from) % TAU) + TAU) % TAU
+  if (sweep(start, angle(apex)) > sweep(start, end)) [start, end] = [end, start]
+  return { center, radius: r, startAngle: start, endAngle: start + sweep(start, end) }
+}
+
+/** Punto del arco en el ángulo dado. */
+export function arcPoint(arc: Arc, angle: number): Vec {
+  return { x: arc.center.x + arc.radius * Math.cos(angle), y: arc.center.y + arc.radius * Math.sin(angle) }
 }

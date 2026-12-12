@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  arcOf,
+  arcPoint,
   closestPoint,
   distance,
   distanceToSegment,
@@ -54,5 +56,44 @@ describe('geometría de segmento recto', () => {
     const arc0 = { ...s, sagitta: 0 }
     expect(segmentLength(arc0)).toBe(segmentLength(s))
     expect(midpoint(arc0)).toEqual(midpoint(s))
+  })
+})
+
+describe('arco de un segmento con flecha', () => {
+  const chord = { a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } }
+  const close = (p: { x: number; y: number }, q: { x: number; y: number }) => {
+    expect(p.x).toBeCloseTo(q.x, 6)
+    expect(p.y).toBeCloseTo(q.y, 6)
+  }
+
+  it('cuerda 4000 y flecha 1000 dan radio 2500 y pasan por los extremos y el vértice', () => {
+    const arc = arcOf({ ...chord, sagitta: 1000 })
+    expect(arc).not.toBeNull()
+    if (!arc) return
+    expect(arc.radius).toBeCloseTo(2500, 9)
+    expect(arc.endAngle).toBeGreaterThan(arc.startAngle)
+    const ends = [arcPoint(arc, arc.startAngle), arcPoint(arc, arc.endAngle)].sort((p, q) => p.x - q.x)
+    close(ends[0], chord.a)
+    close(ends[1], chord.b)
+    // Flecha positiva: hacia la normal izquierda (−dy, dx) = (0, 1).
+    close(arcPoint(arc, (arc.startAngle + arc.endAngle) / 2), { x: 2000, y: 1000 })
+  })
+
+  it('el signo de la flecha cambia el lado y el centro, no el radio', () => {
+    const up = arcOf({ ...chord, sagitta: 1000 })
+    const down = arcOf({ ...chord, sagitta: -1000 })
+    expect(up && down).toBeTruthy()
+    if (!up || !down) return
+    expect(down.radius).toBeCloseTo(up.radius, 9)
+    close(up.center, { x: 2000, y: -1500 })
+    close(down.center, { x: 2000, y: 1500 })
+    close(arcPoint(down, (down.startAngle + down.endAngle) / 2), { x: 2000, y: -1000 })
+  })
+
+  it('flecha 0, ausente o mayor que la mitad de la cuerda: no hay arco', () => {
+    expect(arcOf(chord)).toBeNull()
+    expect(arcOf({ ...chord, sagitta: 0 })).toBeNull()
+    expect(arcOf({ ...chord, sagitta: 2001 })).toBeNull()
+    expect(arcOf({ ...chord, sagitta: Number.NaN })).toBeNull()
   })
 })

@@ -1,4 +1,5 @@
-import { Grid3x3, Magnet, Redo2, Save, Trash2, Undo2, WandSparkles } from 'lucide-react'
+import { useRef } from 'react'
+import { Download, FileDown, FolderOpen, Grid3x3, Magnet, Redo2, Save, Trash2, Undo2, WandSparkles } from 'lucide-react'
 import { APP_NAME } from '../appName'
 import type { Preferences } from '../domain/preferences'
 import type { DisplayUnit } from '../domain/units'
@@ -20,19 +21,27 @@ interface TopBarProps {
   canRedo: boolean
   canStraighten: boolean
   canClear: boolean
+  /** Hay algo dibujado para exportar. */
+  canExport: boolean
   unit: DisplayUnit
   prefs: Preferences
   onUndo: () => void
   onRedo: () => void
   onStraighten: () => void
   onClear: () => void
+  onExport: () => void
+  /** Descarga el proyecto (.json). */
+  onSaveProject: () => void
+  /** Se eligió un archivo para abrir como proyecto. */
+  onOpenProject: (file: File) => void
   onUnitChange: (unit: DisplayUnit) => void
   onPrefChange: <K extends keyof Preferences>(key: K, value: Preferences[K]) => void
 }
 
-/** Barra superior: nombre del dibujo, acciones sobre el plano, unidad, interruptores y Guardar. */
+/** Barra superior: nombre del dibujo, acciones sobre el plano, unidad, interruptores, Exportar y Guardar. */
 export function TopBar(props: TopBarProps) {
   const { unit, prefs, onPrefChange } = props
+  const fileInput = useRef<HTMLInputElement>(null)
   return (
     <header className="topbar">
       <div className="topbar-title">
@@ -62,6 +71,45 @@ export function TopBar(props: TopBarProps) {
           checked={prefs.snap}
           onChange={(v) => onPrefChange('snap', v)}
         />
+        <IconButton
+          icon={Download}
+          label="Guardar proyecto"
+          description={props.canExport ? 'Guardar proyecto (archivo .json)' : 'Guardar proyecto: el plano está vacío'}
+          onClick={props.onSaveProject}
+          disabled={!props.canExport}
+        />
+        <IconButton
+          icon={FolderOpen}
+          label="Abrir proyecto"
+          description="Abrir proyecto (archivo .json)"
+          onClick={() => fileInput.current?.click()}
+        />
+        {/* Selector de archivo oculto: lo abre el botón de arriba. Se vacía para poder abrir el mismo archivo otra vez. */}
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          tabIndex={-1}
+          aria-hidden="true"
+          data-testid="open-project-input"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) props.onOpenProject(file)
+          }}
+        />
+        {/* Con el plano vacío, Exportar queda desactivado y dice por qué (en el nombre accesible y a la vista). */}
+        <IconButton
+          icon={FileDown}
+          label="Exportar"
+          description={props.canExport ? 'Exportar (PDF, PNG, SVG o DXF)' : 'Exportar: el plano está vacío, dibuja algo primero'}
+          className="export"
+          onClick={props.onExport}
+          disabled={!props.canExport}
+        >
+          {!props.canExport && <span className="soon">Plano vacío</span>}
+        </IconButton>
         {/* Guardar todavía no existe: el botón queda visible pero desactivado. */}
         <IconButton icon={Save} label="Guardar" description="Guardar (próximamente)" className="save" disabled>
           <span className="soon">Próximamente</span>

@@ -14,12 +14,19 @@ import { TOOL_INFO } from '../domain/tools'
 import type { Tool } from '../domain/tools'
 import type { DisplayUnit } from '../domain/units'
 import { Canvas } from './Canvas'
+import { canExport, DEFAULT_TITLE } from '../domain/export/scene'
+import { safeFileName } from '../domain/export/fileName'
+import { checkProjectFile, parseProject, serializeProject } from '../domain/project'
 import { ConfirmModal } from './ConfirmModal'
+import { ExportDialog } from './ExportDialog'
 import { PropertiesPanel } from './PropertiesPanel'
 import { ToolPanel } from './ToolPanel'
 import { TopBar } from './TopBar'
 import { usePreferences } from './usePreferences'
 import { useShortcuts } from './useShortcuts'
+import { useAutosave } from './useAutosave'
+import { clearDraft, loadDraft } from './storage'
+import { downloadBlob } from './export/download'
 
 interface AppProps {
   /** Plano inicial; por defecto vacío. */
@@ -35,9 +42,13 @@ export function App({ initialPlan }: AppProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [group, setGroup] = useState(EMPTY_SELECTION)
   const [conflicts, setConflicts] = useState<string[]>([])
-  const [message, setMessage] = useState<string | null>(null)
+  /** Mensaje del panel; `error` lo muestra como problema aunque no haya elementos en conflicto. */
+  const [message, setMessageState] = useState<{ text: string; error: boolean } | null>(null)
   const [unit, setUnit] = useState<DisplayUnit>('auto')
   const [confirmingClear, setConfirmingClear] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  /** Plano guardado en el navegador que se ofrece recuperar al abrir (no si se pasa un plano inicial). */
+  const [draft, setDraft] = useState<Plan | null>(() => (initialPlan ? null : loadDraft()))
   const [tool, setTool] = useState<Tool>('freehand')
   /** Cada vez que se pide editar una medida desde el lienzo, el panel se vuelve a montar con el foco en el campo. */
   const [measureEdit, setMeasureEdit] = useState(0)
@@ -45,7 +56,20 @@ export function App({ initialPlan }: AppProps) {
 
   const plan = history.present
   const toggleSnap = useCallback(() => togglePref('snap'), [togglePref])
-  useShortcuts(!confirmingClear, { onTool: setTool, onToggleSnap: toggleSnap })
+  useShortcuts(!confirmingClear && !exporting && !draft, { onTool: setTool, onToggleSnap: toggleSnap })
+  // Mientras se pregunta si recuperar, no se guarda: el plano vacío borraría la copia.
+  useAutosave(plan, !draft, (problem) =>
+    setMessage(
+      problem === 'quota'
+        ? 'No queda espacio en el navegador para guardar la copia automática. Usa «Guardar proyecto» para descargar el plano y no perderlo.'
+        : 'Este navegador no permite guardar una copia automática. Usa «Guardar proyecto» para descargar el plano.',
+      true,
+    ),
+  )
+
+  function setMessage(text: string | null, error = false) {
+    setMessageState(text === null ? null : { text, error })
+  }
 
   /** Guarda un nuevo estado del plano en el historial y limpia los avisos. */
   function commit(next: Plan) {
@@ -168,6 +192,40 @@ export function App({ initialPlan }: AppProps) {
     setMessage('Plano borrado. Puedes recuperarlo con "Deshacer".')
   }
 
+  function handleRecover() {
+    if (draft) setHistory(createHistory(draft))
+    setDraft(null)
+    setMessage('Plano recuperado.')
+  }
+
+  function handleDiscardDraft() {
+    clearDraft()
+    setDraft(null)
+  }
+
+  function handleSaveProject() {
+    const fileName = safeFileName(DEFAULT_TITLE, 'json')
+    downloadBlob(new Blob([serializeProject(plan)], { type: 'application/json' }), fileName)
+    setMessage(`Proyecto guardado como «${fileName}».`)
+  }
+
+  /** Abre un proyecto. Si el archivo no es válido, el plano actual no cambia. Se puede deshacer. */
+  async function handleOpenProject(file: File) {
+    const problem = checkProjectFile(file)
+    if (problem) return setMessage(`${problem} El plano actual no cambió.`, true)
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      return setMessage('No se pudo leer el archivo. El plano actual no cambió.', true)
+    }
+    const result = parseProject(text)
+    if (!result.ok) return setMessage(`${result.error} El plano actual no cambió.`, true)
+    commit(result.plan)
+    clearSelection()
+    setMessage(`Proyecto «${file.name}» abierto. Puedes volver al anterior con «Deshacer».`)
+  }
+
   function step(fn: typeof undo) {
     setHistory((h) => fn(h))
     setConflicts([])
@@ -181,12 +239,16 @@ export function App({ initialPlan }: AppProps) {
         canRedo={history.future.length > 0}
         canStraighten={plan.segments.length > 0}
         canClear={!isEmptyPlan(plan)}
+        canExport={canExport(plan)}
         unit={unit}
         prefs={prefs}
         onUndo={() => step(undo)}
         onRedo={() => step(redo)}
         onStraighten={handleStraighten}
         onClear={() => setConfirmingClear(true)}
+        onExport={() => setExporting(true)}
+        onSaveProject={handleSaveProject}
+        onOpenProject={(file) => void handleOpenProject(file)}
         onUnitChange={setUnit}
         onPrefChange={setPref}
       />
@@ -215,12 +277,35 @@ export function App({ initialPlan }: AppProps) {
         group={group}
         unit={unit}
         measureEdit={measureEdit}
-        message={message}
-        isError={conflicts.length > 0}
+        message={message?.text ?? null}
+        isError={conflicts.length > 0 || !!message?.error}
         onSegmentMeasure={handleMeasure}
         onEdit={apply}
       />
       <ToolPanel active={tool} onChange={setTool} />
+      {exporting && (
+        <ExportDialog
+          plan={plan}
+          unit={unit}
+          onClose={() => setExporting(false)}
+          onExported={(text) => {
+            setExporting(false)
+            setConflicts([])
+            setMessage(text)
+          }}
+        />
+      )}
+      {draft && (
+        <ConfirmModal
+          title="¿Recuperar el plano guardado?"
+          message="Hay un plano guardado automáticamente en este navegador. Si empiezas de nuevo, esa copia se descarta."
+          confirmLabel="Recuperar"
+          cancelLabel="Empezar de nuevo"
+          tone="primary"
+          onConfirm={handleRecover}
+          onCancel={handleDiscardDraft}
+        />
+      )}
       {confirmingClear && (
         <ConfirmModal
           title="¿Limpiar todo?"

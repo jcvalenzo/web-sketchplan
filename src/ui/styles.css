@@ -357,6 +357,68 @@ select:focus-visible,
   margin-top: var(--space-3);
 }
 
+/* ---------- Diálogo Exportar ---------- */
+.export-dialog {
+  width: min(32rem, 100%);
+  max-height: calc(100dvh - 2 * var(--space-3));
+  overflow-y: auto;
+}
+.export-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.format-group {
+  /* Un fieldset mide por defecto al menos su contenido: sin esto se sale del diálogo en pantallas angostas. */
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+}
+.format-group legend {
+  padding: 0 var(--space-1);
+  font-weight: 600;
+}
+.format-option,
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-size);
+  cursor: pointer;
+}
+.format-option input,
+.check input {
+  flex-shrink: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--color-primary);
+}
+.format-detail {
+  color: var(--color-muted);
+}
+.text-input.wide {
+  width: 100%;
+}
+.file-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.export-dialog .hint {
+  color: var(--color-muted);
+}
+.export-status:empty {
+  display: none;
+}
+.btn.export .soon {
+  font-size: 0.75rem;
+  font-weight: normal;
+}
+
 /* ---------- Herramientas (Ark ToggleGroup) ---------- */
 .tools {
   grid-area: tools;
@@ -627,14 +689,15 @@ circle.hit {
 }
 
 /* Pantallas anchas: una sola fila, Guardar a la derecha. Los textos se ocultan a medida que falta espacio;
-   el nombre sigue en aria-label (o en la etiqueta oculta del interruptor) y en el tooltip. */
-@media (min-width: 701px) {
+   el nombre sigue en aria-label (o en la etiqueta oculta del interruptor) y en el tooltip. Con menos de
+   1000 px la barra pasa a dos filas en vez de desbordarse. */
+@media (min-width: 1000px) {
   .topbar,
   .topbar-group {
     flex-wrap: nowrap;
   }
 }
-@media (max-width: 1500px) {
+@media (max-width: 2000px) {
   .topbar .switch .btn-text {
     position: absolute;
     width: 1px;
@@ -644,7 +707,7 @@ circle.hit {
     white-space: nowrap;
   }
 }
-@media (max-width: 1200px) {
+@media (max-width: 1700px) {
   .topbar .btn .btn-text {
     display: none;
   }
@@ -653,7 +716,8 @@ circle.hit {
   }
 }
 @media (max-width: 900px) {
-  .btn.save .soon {
+  .btn.save .soon,
+  .btn.export .soon {
     display: none;
   }
 }

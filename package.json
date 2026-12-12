@@ -13,9 +13,12 @@
   },
   "dependencies": {
     "@ark-ui/react": "5.40.1",
+    "@tarikjabiri/dxf": "2.10.1",
+    "jspdf": "4.2.1",
     "lucide-react": "1.82.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "svg2pdf.js": "2.9.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",

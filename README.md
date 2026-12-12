@@ -4,7 +4,9 @@ App web personal para dibujar planos a mano alzada, ponerles medidas y enderezar
 Solo frontend: React + TypeScript + Vite y dibujo en SVG. Los controles interactivos (diálogo,
 interruptores, panel de herramientas, lista de unidades y tooltips) son de [Ark UI](https://ark-ui.com/)
 (`@ark-ui/react`, sin estilos, licencia MIT) y los íconos de [Lucide](https://lucide.dev/) (`lucide-react`,
-licencia ISC). Todo el aspecto sale de `theme.css` y `styles.css`.
+licencia ISC). Todo el aspecto sale de `theme.css` y `styles.css`. Para exportar se usan
+[jsPDF](https://github.com/parallax/jsPDF) y [svg2pdf.js](https://github.com/yWorks/svg2pdf.js) (PDF) y
+[@tarikjabiri/dxf](https://github.com/dxfjs/writer) (DXF), todas con licencia MIT y cargadas solo al exportar.
 
 ## Instalar
 
@@ -134,8 +136,9 @@ Otros atajos:
 ### Barra superior y línea de ayuda
 
 - De izquierda a derecha: nombre del dibujo (por ahora siempre "Sin título"), Deshacer, Rehacer, Enderezar,
-  Unidad, Limpiar todo, los interruptores **Mostrar cuadrícula** y **Ajustar a cuadrícula**, y **Guardar**
-  (desactivado: "Próximamente").
+  Unidad, Limpiar todo, los interruptores **Mostrar cuadrícula** y **Ajustar a cuadrícula**, **Guardar
+  proyecto**, **Abrir proyecto**, **Exportar** y **Guardar** (desactivado: "Próximamente", reservado para
+  guardar en línea más adelante).
 - En pantallas más angostas los botones muestran solo el ícono; el nombre sigue disponible al pasar el
   puntero y para lectores de pantalla.
 - Bajo la barra, una línea de ayuda explica la herramienta activa. Los textos están en `TOOL_HELP`
@@ -146,11 +149,68 @@ Otros atajos:
 - **Limpiar todo**: pide confirmación y vacía el plano (puntos, líneas, figuras, textos y escala).
   Se puede deshacer.
 
+### Guardar y abrir proyectos
+
+- **Copia automática**: el plano se guarda solo en este navegador (`localStorage`) un segundo después de cada
+  cambio y al cerrar la página. Al volver a abrir la app pregunta **"¿Recuperar el plano guardado?"**:
+  "Recuperar" lo carga; "Empezar de nuevo" descarta la copia. Si el navegador no tiene espacio (o no permite
+  guardar), lo avisa una vez y sugiere descargar el proyecto. La copia es solo de este navegador.
+- **Guardar proyecto** descarga `Sin título.json`, un sobre `{ "app": "sketchplan", "version": 3, "plan": … }`
+  con el plano completo (medidas, escala, puertas, ventanas, círculos y textos).
+- **Abrir proyecto** carga un `.json` guardado así. Se valida de forma estricta antes de tocar el plano
+  (`src/domain/project.ts` y `planFormat.ts`, sin librerías): extensión y tipo, máximo 5 MB, JSON válido,
+  estructura, tipos, coordenadas y medidas finitas y en rango, ids únicos y referencias existentes. Una versión
+  mayor a la que entiende la app se rechaza con un mensaje; una anterior se migra. Si algo falla, el plano
+  actual no cambia y el mensaje dice por qué. Abrir se puede deshacer. Nada del archivo se inserta como HTML.
+- No hay imagen de fondo en la app, así que tampoco se guarda.
+
+### Exportar
+
+- **Exportar** (barra superior) abre un diálogo: elige el formato, sus opciones y el nombre del archivo, y
+  pulsa "Exportar …". El archivo se descarga y el panel lo confirma. Con el plano vacío el botón está
+  desactivado ("Plano vacío"). Si algo falla, el error se muestra en el diálogo y el plano no cambia.
+- Opciones de todos los formatos: **título** (va en el PDF y en el SVG), **nombre del archivo**, **incluir
+  medidas** (sí por defecto) e **incluir cuadrícula** cada 1 m (no por defecto).
+- El nombre del archivo sigue al título hasta que lo editas. Se limpia: quedan letras (con tildes y ñ),
+  números, espacios y `. _ -`; lo demás (barras, dos puntos, comodines) se quita. Vacío pasa a `plano`.
+- Todos los formatos salen de la misma **escena de exportación** (`src/domain/export/scene.ts`), calculada
+  desde el plano y no desde la pantalla, en milímetros reales (con la escala del plano; sin escala, 1 mm por
+  unidad). Usan una paleta de impresión fija (`src/domain/export/palette.ts`): fondo blanco, líneas y textos
+  negros y cuadrícula gris, sin importar el tema oscuro de la app. Los largos estimados llevan `~` en vez de `≈`.
+- Qué incluye la escena: muros (líneas o arcos), círculos, puertas (hoja abierta a 90° y arco de apertura, con
+  la bisagra en el inicio del vano y abriendo hacia la izquierda de la línea: el plano aún no guarda el
+  sentido), ventanas (dos líneas paralelas al muro), textos, etiquetas de medida y, si se pide, la cuadrícula.
+
+| Formato | Qué es                                                    | Opciones propias                                                    |
+| ------- | --------------------------------------------------------- | ------------------------------------------------------------------- |
+| PDF     | Hoja para imprimir, con pie (título, fecha y escala)      | Hoja A4 o A3; escala "Ajustar a la hoja" o 1:20, 1:50, 1:100, 1:200 |
+| PNG     | Imagen con fondo blanco (1x = 1 px cada 10 mm)            | Resolución 1x, 2x o 4x (máximo 8192 px por lado)                    |
+| SVG     | Dibujo vectorial; 1 unidad = 1 mm, con `viewBox`          | —                                                                   |
+| DXF     | Para CAD (LibreCAD, AutoCAD…), versión AC1021 (UTF-8), mm | —                                                                   |
+
+- **PDF**: la orientación es automática (apaisada si el dibujo es más ancho que alto). Las escalas fijas solo
+  están si el plano tiene escala (mide una línea); si el dibujo no cabe, el mensaje sugiere otra escala o A3.
+  Sin escala solo se puede ajustar a la hoja y el PDF lleva la nota "Sin escala definida: el dibujo no está a
+  escala". Usa la fuente estándar Helvetica: tildes, ñ y ° se ven bien; otros símbolos pueden no verse.
+- **PNG**: si a la resolución elegida un lado pasa de 8192 px, la imagen se reduce hasta caber y se avisa.
+- **DXF**: unidades en mm declaradas en el encabezado (`$INSUNITS = 4`). El eje y se invierte respecto de la
+  pantalla, con el mismo origen: un punto en y = 1000 de la pantalla sale en y = −1000, así el plano no sale
+  espejado. Capas: `MUROS`, `PUERTAS`, `VENTANAS`, `MEDIDAS`, `TEXTOS`, `HABITACIONES` (y `CUADRICULA` si se
+  pide), cada una con su color. Líneas como `LINE`, arcos como `ARC`, círculos como `CIRCLE` y textos y
+  medidas como `TEXT` de 150 mm de alto (`src/domain/export/config.ts`); sin cotas `DIMENSION`.
+- **No se exporta**: la imagen de fondo (la app aún no tiene) ni habitaciones (aún no existen; la capa
+  `HABITACIONES` queda vacía). Las librerías de PDF y DXF se descargan la primera vez que exportas en ese
+  formato, así que esa vez puede tardar un poco más.
+- **Política de seguridad (CSP)**: si publicas la app con una CSP estricta, debe permitir `blob:` en
+  `img-src` (el PNG dibuja el SVG desde una URL `blob:`) y para las descargas (enlaces a URLs `blob:`).
+
 ## Estructura
 
 - `src/domain/tolerances.ts`: todas las tolerancias con nombre (zona muerta de arrastre, captura del ajuste,
   áreas de toque, ángulos de enderezado, redondeos, márgenes numéricos y límites del zoom). Ningún otro
   archivo repite esos números.
+- `src/domain/project.ts`: archivo de proyecto (sobre, revisión de nombre, tipo y tamaño, lectura estricta) y
+  constantes de la copia automática. En la UI, `storage.ts` la guarda y lee, y `useAutosave.ts` la programa.
 - `src/domain/planFormat.ts`: formato guardado del plano. Cada versión tiene un número y una migración
   por cada salto (hoy la 1 pasa a la 3; la 2 no se publicó). Al cargar se migra y después se valida de forma
   estricta; una versión mayor a la soportada se rechaza. `src/domain/__fixtures__/` tiene planos de
@@ -159,6 +219,10 @@ Otros atajos:
 - `src/domain/geometry/polygon.ts`: área y perímetro de un contorno cerrado (por ahora solo lo usan las pruebas).
 - `src/domain/geometry/segment.ts`: toda la geometría de un segmento (largo, punto en una posición, punto
   medio, caja, distancia y prueba de toque). El resto del código la usa en vez de calcular por su cuenta.
+- `src/domain/export/`: exportación pura (escena, SVG, tamaño del PNG, hoja y escala del PDF, entidades y
+  ángulos del DXF, nombre de archivo, paleta de impresión y medidas fijas en `config.ts`).
+  `src/ui/export/` solo dibuja el PNG en un canvas, carga jsPDF/svg2pdf.js y la librería DXF con `import()`
+  dinámico y descarga el archivo; `ExportDialog.tsx` es el diálogo.
 - `src/domain/`: lógica pura sin React ni DOM, con sus pruebas: modelo en mm, escala, unidades, figuras,
   puertas y ventanas, textos, simplificación, enderezado, historial, vista (zoom), cuadrícula, ajuste,
   etiquetas, selección y movimiento. `tools.ts` reúne todo lo que se sabe de cada herramienta (nombre, atajo,
@@ -179,33 +243,36 @@ Otros atajos:
 Qué partes del programa entienden segmentos curvos (arcos). Se actualiza en cada fase. Hoy todos los
 segmentos son rectos: las funciones de geometría aceptan la curvatura, pero todavía no la usan.
 
-| Función                                    | Arcos      |
-| ------------------------------------------ | ---------- |
-| Geometría de segmento (`segment.ts`)       | no         |
-| Largo, medidas y escala                    | no         |
-| Etiquetas de medida y marca del medio      | no         |
-| Puertas y ventanas (posición y colocación) | no         |
-| Selección por toque en el lienzo           | no         |
-| Selección por rectángulo                   | no         |
-| Ajuste a cuadrícula                        | no         |
-| Mover vértices                             | no         |
-| Enderezar                                  | no         |
-| Ajustar a pantalla (caja del dibujo)       | no         |
-| Área y perímetro (solo en pruebas)         | no         |
-| Habitaciones (detección)                   | no existe  |
-| Exportación                                | no existe  |
-| Materiales                                 | no existen |
+| Función                                    | Arcos                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------- |
+| Geometría de segmento (`segment.ts`)       | solo `arcOf` (centro, radio y ángulos del arco)                             |
+| Largo, medidas y escala                    | no                                                                          |
+| Etiquetas de medida y marca del medio      | no                                                                          |
+| Puertas y ventanas (posición y colocación) | no                                                                          |
+| Selección por toque en el lienzo           | no                                                                          |
+| Selección por rectángulo                   | no                                                                          |
+| Ajuste a cuadrícula                        | no                                                                          |
+| Mover vértices                             | no                                                                          |
+| Enderezar                                  | no                                                                          |
+| Ajustar a pantalla (caja del dibujo)       | no                                                                          |
+| Área y perímetro (solo en pruebas)         | no                                                                          |
+| Habitaciones (detección)                   | no existe                                                                   |
+| Exportación: escena, SVG, PNG y PDF        | sí: un segmento con flecha sale como arco                                   |
+| Exportación DXF                            | sí: `ARC` con centro, radio y ángulos correctos para cada lado de la flecha |
+| Materiales                                 | no existen                                                                  |
 
 ## Limitaciones conocidas
 
 - Las etiquetas de medida se pueden superponer entre sí (líneas cortas o muy juntas): todavía no se reacomodan.
 - El ancho de las etiquetas se estima por la cantidad de caracteres, así que puede quedar algo más ancho que el texto.
+- Exportación: las etiquetas tampoco se reacomodan; los arcos se pueden exportar, pero el plano todavía no
+  permite dibujarlos; las puertas abren siempre hacia el mismo lado de su línea.
 
 ## Lo que NO incluye
 
-- Guardar o abrir planos (se pierden al recargar la página). El botón Guardar está, pero desactivado.
+- Guardar en línea o sincronizar entre dispositivos (la copia automática es solo de este navegador).
 - Ponerle nombre al dibujo.
-- Exportar (PDF, imagen, etc.).
+- Exportar a otros formatos (DWG, etc.) o incluir una imagen de fondo.
 - Backend, cuentas o sincronización.
 - Medición por Bluetooth.
 - Ángulos distintos de 0°, 45° y 90° al enderezar.

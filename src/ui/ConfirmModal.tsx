@@ -6,6 +6,10 @@ interface ConfirmModalProps {
   title: string
   message: string
   confirmLabel: string
+  /** Texto de "Cancelar", si debe decir otra cosa. */
+  cancelLabel?: string
+  /** 'danger' (rojo) para acciones que borran; 'primary' para las demás. */
+  tone?: 'danger' | 'primary'
   onConfirm: () => void
   onCancel: () => void
 }
@@ -14,7 +18,8 @@ interface ConfirmModalProps {
  * Diálogo de confirmación (Ark UI): atrapa el foco, Escape o tocar fuera cancelan, y al cerrar el foco
  * vuelve a donde estaba. El foco empieza en "Cancelar".
  */
-export function ConfirmModal({ title, message, confirmLabel, onConfirm, onCancel }: ConfirmModalProps) {
+export function ConfirmModal(props: ConfirmModalProps) {
+  const { title, message, confirmLabel, cancelLabel = 'Cancelar', tone = 'danger', onConfirm, onCancel } = props
   const cancelRef = useRef<HTMLButtonElement>(null)
   return (
     <Dialog.Root open onOpenChange={(d) => !d.open && onCancel()} initialFocusEl={() => cancelRef.current}>
@@ -26,9 +31,9 @@ export function ConfirmModal({ title, message, confirmLabel, onConfirm, onCancel
             <Dialog.Description>{message}</Dialog.Description>
             <div className="dialog-actions">
               <button ref={cancelRef} type="button" className="btn" onClick={onCancel}>
-                Cancelar
+                {cancelLabel}
               </button>
-              <button type="button" className="btn danger" onClick={onConfirm}>
+              <button type="button" className={`btn ${tone}`} onClick={onConfirm}>
                 {confirmLabel}
               </button>
             </div>
