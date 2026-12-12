@@ -20,9 +20,10 @@ function crookedRectangle(measures: [number, number, number, number]): Plan {
 }
 
 function vector(plan: Plan, segmentId: string) {
-  const s = plan.segments.find((seg) => seg.id === segmentId)!
-  const a = plan.points.find((p) => p.id === s.start)!
-  const b = plan.points.find((p) => p.id === s.end)!
+  const s = plan.segments.find((seg) => seg.id === segmentId)
+  const a = plan.points.find((p) => p.id === s?.start)
+  const b = plan.points.find((p) => p.id === s?.end)
+  if (!a || !b) throw new Error(`segmento ${segmentId} no encontrado`)
   return { x: b.x - a.x, y: b.y - a.y }
 }
 

@@ -16,8 +16,8 @@ export function rdp(points: Vec[], epsilon: number): Vec[] {
   const keep = new Array<boolean>(points.length).fill(false)
   keep[0] = keep[points.length - 1] = true
   const stack: Array<[number, number]> = [[0, points.length - 1]]
-  while (stack.length) {
-    const [i, j] = stack.pop()!
+  for (let top = stack.pop(); top; top = stack.pop()) {
+    const [i, j] = top
     let maxD = -1
     let index = -1
     for (let k = i + 1; k < j; k++) {

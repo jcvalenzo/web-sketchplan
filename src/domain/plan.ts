@@ -1,8 +1,9 @@
 // Modelo del plano. TypeScript puro: sin React ni DOM.
-// Todas las coordenadas y medidas están en milímetros.
+// Las coordenadas están en unidades del lienzo. Las medidas están en milímetros.
+// La escala (mm por unidad) convierte una cosa en la otra.
 
 /** Versión del formato del plano, para migraciones futuras. */
-export const PLAN_VERSION = 1
+export const PLAN_VERSION = 3
 
 /** Medida máxima aceptada: 100 m. */
 export const MAX_MEASURE_MM = 100_000
@@ -26,14 +27,54 @@ export interface Segment {
   measure?: number
 }
 
+/** Escala del plano: sale de la medida del segmento `segmentId`. */
+export interface Scale {
+  segmentId: string
+  mmPerUnit: number
+}
+
+export interface Circle {
+  id: string
+  center: Vec
+  /** Radio dibujado, en unidades del lienzo. */
+  radius: number
+  /** Radio medido por el usuario, en mm. Opcional; no afecta la escala. */
+  measure?: number
+}
+
+export type OpeningKind = 'door' | 'window'
+
+/** Puerta o ventana anclada a un segmento: se mueve con él. */
+export interface Opening {
+  id: string
+  kind: OpeningKind
+  segmentId: string
+  /** Posición del centro a lo largo del segmento: 0 = inicio, 1 = fin. */
+  t: number
+  /** Ancho en mm. */
+  width: number
+}
+
+/** Etiqueta de texto libre. Se guarda y se muestra como texto plano. */
+export interface TextLabel {
+  id: string
+  at: Vec
+  text: string
+}
+
 export interface Plan {
   version: typeof PLAN_VERSION
   points: Point[]
   segments: Segment[]
+  circles: Circle[]
+  openings: Opening[]
+  texts: TextLabel[]
+  /** Sin escala hasta que el usuario mide el primer segmento. */
+  scale?: Scale
 }
 
 export function createEmptyPlan(): Plan {
-  return { version: PLAN_VERSION, points: [], segments: [] }
+  return { version: PLAN_VERSION, points: [], segments: [], circles: [], openings: [], texts: [] }
 }
 
 export function isValidMeasure(mm: unknown): mm is number {
@@ -41,7 +82,7 @@ export function isValidMeasure(mm: unknown): mm is number {
 }
 
 /** Siguiente id libre con el prefijo dado, p. ej. "p7". */
-function idCounter(ids: string[], prefix: string): () => string {
+export function idCounter(ids: string[], prefix: string): () => string {
   let n = 0
   for (const id of ids) {
     const v = Number(id.slice(prefix.length))
@@ -82,4 +123,30 @@ export function setMeasure(plan: Plan, segmentId: string, mm: number | undefined
       return mm === undefined ? rest : { ...rest, measure: mm }
     }),
   }
+}
+
+/** Largo dibujado de un segmento, en unidades del lienzo. */
+export function segmentLength(plan: Plan, segmentId: string): number | undefined {
+  const ends = segmentEnds(plan, segmentId)
+  if (!ends) return undefined
+  const [a, b] = ends
+  return Math.hypot(b.x - a.x, b.y - a.y)
+}
+
+/** Puntos inicial y final de un segmento. */
+export function segmentEnds(plan: Plan, segmentId: string): [Point, Point] | undefined {
+  const s = plan.segments.find((seg) => seg.id === segmentId)
+  const a = s && plan.points.find((p) => p.id === s.start)
+  const b = s && plan.points.find((p) => p.id === s.end)
+  return a && b ? [a, b] : undefined
+}
+
+/** true si el plano no tiene nada dibujado ni escala. (Las puertas y ventanas siempre cuelgan de un segmento.) */
+export function isEmptyPlan(plan: Plan): boolean {
+  return !plan.points.length && !plan.segments.length && !plan.circles.length && !plan.texts.length && !plan.scale
+}
+
+/** "Limpiar todo": devuelve un plano vacío (sin puntos, segmentos, figuras ni escala). Si ya está vacío, devuelve el mismo plano. */
+export function clearPlan(plan: Plan): Plan {
+  return isEmptyPlan(plan) ? plan : createEmptyPlan()
 }

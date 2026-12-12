@@ -3,6 +3,13 @@ import { MAX_MEASURE_MM } from './plan'
 
 export type Unit = 'm' | 'cm'
 
+/** Unidad para mostrar todo el plano: automática, o forzada a cm o m. */
+export type DisplayUnit = 'auto' | Unit
+
+export function isDisplayUnit(v: unknown): v is DisplayUnit {
+  return v === 'auto' || v === 'm' || v === 'cm'
+}
+
 const MM_PER_UNIT: Record<Unit, number> = { m: 1000, cm: 10 }
 
 export type ParseResult = { ok: true; mm: number } | { ok: false; error: string }
@@ -19,8 +26,21 @@ export function parseMeasure(text: unknown, unit: unknown): ParseResult {
   return { ok: true, mm }
 }
 
-/** Texto para mostrar: metros con 2 decimales, o centímetros si es menos de 1 m. */
-export function formatMeasure(mm: number): string {
-  if (mm >= 1000) return `${(mm / 1000).toFixed(2).replace('.', ',')} m`
-  return `${String(Math.round(mm) / 10).replace('.', ',')} cm`
+/**
+ * Texto para mostrar. En "auto": menos de 1 m en cm (1 decimal como máximo),
+ * desde 1 m en m (2 decimales como máximo). "cm" o "m" fuerzan la unidad.
+ */
+export function formatMeasure(mm: number, unit: DisplayUnit = 'auto'): string {
+  const cm = roundTo(mm / 10, 1)
+  const useMeters = unit === 'm' || (unit === 'auto' && cm >= 100)
+  return useMeters ? `${decimal(roundTo(mm / 1000, 2))} m` : `${decimal(cm)} cm`
+}
+
+function roundTo(n: number, decimals: number): number {
+  const f = 10 ** decimals
+  return Math.round(n * f) / f
+}
+
+function decimal(n: number): string {
+  return String(n).replace('.', ',')
 }

@@ -1,17 +1,119 @@
-body { margin: 0; font-family: system-ui, sans-serif; }
-.app { display: flex; flex-direction: column; height: 100vh; padding: 0 1rem 1rem; box-sizing: border-box; gap: 0.5rem; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.toolbar h1 { font-size: 1.2rem; margin: 0.5rem 1rem 0.5rem 0; }
-button, input, select { font: inherit; padding: 0.3rem 0.6rem; }
-.measure { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.measure input { width: 7rem; }
-.error { color: #b00020; }
-.notice { margin: 0; padding: 0.4rem 0.6rem; background: #e8f4ea; border-radius: 4px; }
-.notice.warn { background: #fdecea; color: #8a1c13; }
-.canvas { flex: 1; min-height: 0; width: 100%; border: 1px solid #ccc; background: #fff; touch-action: none; user-select: none; }
-.seg { stroke: #222; stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-.seg.selected { stroke: #1565c0; stroke-width: 4px; }
-.seg.conflict { stroke: #d32f2f; stroke-width: 4px; }
+/* Tema de SketchPlan: colores y espaciados en un solo lugar. Se carga después de Fomantic UI. */
+:root {
+  --color-bg: #f3f4f6;
+  --color-surface: #fff;
+  --color-border: #d4d4d5;
+  --color-text: #1f2328;
+  --color-muted: #555b66;
+  --color-primary: #1565c0;
+  --color-focus: #e65100;
+  --color-line: #222;
+  --color-selected: #1565c0;
+  --color-conflict: #c62828;
+  --color-label: #1565c0;
+  --color-approx: #555b66;
+  --color-preview: #888;
+  --color-door: #8d6e63;
+  --color-window: #0288d1;
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --radius: 6px;
+  --touch-size: 44px;
+  --tools-width: 13rem;
+  --line-width: 2px;
+  --line-width-bold: 4px;
+}
+
+/* ---------- Estructura ---------- */
+html, body, #app { height: 100%; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font); font-size: 14px; line-height: 1.4; }
+h1, h2, .ui.button, .ui.header, .ui.form, .ui.input > input, .ui.message, .ui.modal, .ui.modal > .header, .ui.label, select.ui.dropdown { font-family: var(--font); }
+
+.app {
+  box-sizing: border-box;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tools-width);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'top top' 'canvas tools' 'props tools';
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.topbar { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.topbar .app-name { margin: 0 auto 0 0; font-size: 1.25rem; }
+.topbar .ui.button { margin: 0; min-height: var(--touch-size); }
+select.ui.compact.dropdown { min-width: 0; width: auto; min-height: var(--touch-size); }
+
+.canvas-area { grid-area: canvas; min-height: 0; display: flex; }
+
+.ui.segment.props { grid-area: props; margin: 0; padding: var(--space-2) var(--space-3); }
+.props .ui.header { margin: 0 0 var(--space-2); }
+.props .hint { color: var(--color-muted); margin: 0; }
+.props .ui.message { margin: var(--space-2) 0 0; }
+
+.prop-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+.prop-form .field { margin: 0 !important; }
+.prop-form .ui.input input { width: 7rem; }
+.prop-form .ui.button { margin: 0; min-height: var(--touch-size); }
+
+.tools { grid-area: tools; display: flex; flex-direction: column; gap: var(--space-1); overflow-y: auto; }
+.ui.button.tool { display: flex; align-items: center; gap: var(--space-2); margin: 0; min-height: var(--touch-size); text-align: left; }
+.ui.button.tool .tool-label { flex: 1; }
+.ui.button.tool kbd { font-size: 0.75rem; opacity: 0.85; }
+
+/* Foco visible para teclado en todo lo interactivo. */
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid var(--color-focus) !important;
+  outline-offset: 2px;
+}
+
+/* ---------- Pantallas angostas: herramientas abajo, textos de la barra ocultos ---------- */
+@media (max-width: 700px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'top' 'canvas' 'props' 'tools';
+    padding: var(--space-1);
+    gap: var(--space-1);
+  }
+  .topbar .btn-text, .ui.button.tool kbd { display: none; }
+  .topbar .ui.icon.button > .icon { margin: 0; }
+  .tools { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  .ui.button.tool { flex: 0 0 auto; flex-direction: column; gap: var(--space-1); min-width: 4.5rem; padding: var(--space-2); font-size: 0.75rem; text-align: center; }
+  .ui.button.tool > .icon { margin: 0; }
+}
+
+/* ---------- Lienzo ---------- */
+.canvas {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  touch-action: none;
+  user-select: none;
+}
+.seg { stroke: var(--color-line); stroke-width: var(--line-width); vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.seg.selected { stroke: var(--color-selected); stroke-width: var(--line-width-bold); }
+.seg.conflict { stroke: var(--color-conflict); stroke-width: var(--line-width-bold); }
 .hit { stroke: transparent; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
-.stroke { fill: none; stroke: #888; stroke-width: 2px; vector-effect: non-scaling-stroke; }
-.label { text-anchor: middle; fill: #1565c0; stroke: #fff; stroke-width: 4px; paint-order: stroke; vector-effect: non-scaling-stroke; pointer-events: none; }
+circle.hit { fill: none; }
+.stroke { fill: none; stroke: var(--color-preview); stroke-width: var(--line-width); vector-effect: non-scaling-stroke; }
+.label { text-anchor: middle; fill: var(--color-label); stroke: var(--color-surface); stroke-width: 4px; paint-order: stroke; vector-effect: non-scaling-stroke; pointer-events: none; }
+.label.approx { fill: var(--color-approx); font-style: italic; }
+.shape { fill: none; stroke: var(--color-line); stroke-width: var(--line-width); vector-effect: non-scaling-stroke; }
+.shape.selected { stroke: var(--color-selected); stroke-width: var(--line-width-bold); }
+.radius { stroke: var(--color-preview); stroke-width: 1px; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.opening { stroke-width: 7px; vector-effect: non-scaling-stroke; }
+.opening.door { stroke: var(--color-door); }
+.opening.window { stroke: var(--color-window); }
+.opening.selected { stroke: var(--color-selected); }
+.free-text { fill: var(--color-text); cursor: pointer; }
+.free-text.selected { fill: var(--color-selected); font-weight: bold; }
+.canvas.tool-erase .hit, .canvas.tool-erase .free-text { cursor: not-allowed; }

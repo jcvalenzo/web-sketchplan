@@ -8,14 +8,16 @@
 // (mínimos cuadrados con restricciones: x = x0 + Aᵀ(AAᵀ)⁺(b − A·x0)).
 // Si el sistema no tiene solución, las medidas son incompatibles: se devuelve
 // el conflicto y el plano no se modifica.
+// Las coordenadas están en unidades del lienzo: las medidas (mm) se pasan a
+// unidades con la escala del plano.
 import type { Plan, Vec } from './plan'
 import { isValidMeasure } from './plan'
 
 /** Diferencia máxima (en grados) para considerar un segmento "casi" a 0°, 45° o 90°. */
 export const SNAP_TOLERANCE_DEG = 12
 
-/** Error máximo aceptado al verificar la solución (mm). */
-const RESIDUAL_TOLERANCE_MM = 0.5
+/** Error máximo aceptado al verificar la solución (unidades del lienzo). */
+const RESIDUAL_TOLERANCE = 0.5
 
 const H = Math.SQRT1_2
 const DIRECTIONS: Array<{ deg: number; d: Vec }> = [
@@ -55,6 +57,7 @@ interface SegmentConstraint {
 export function straighten(plan: Plan): StraightenResult {
   const index = new Map(plan.points.map((p, i) => [p.id, i]))
   const x0 = plan.points.flatMap((p) => [p.x, p.y])
+  const mmPerUnit = plan.scale?.mmPerUnit ?? 1
 
   const constraints: SegmentConstraint[] = []
   for (const s of plan.segments) {
@@ -69,7 +72,7 @@ export function straighten(plan: Plan): StraightenResult {
     const directionOnly: Row[] = [{ terms: [[xj, -d.y], [xi, d.y], [yj, d.x], [yi, -d.x]], rhs: 0 }]
     if (isValidMeasure(s.measure)) {
       const sign = v.x * d.x + v.y * d.y >= 0 ? 1 : -1
-      const L = s.measure * sign
+      const L = (s.measure / mmPerUnit) * sign
       constraints.push({
         segmentId: s.id,
         measured: true,
@@ -123,7 +126,7 @@ function solve(constraints: SegmentConstraint[], x0: number[]): number[] | null 
     for (const [v, c] of row.terms) x[v] += c * y[k]
   })
 
-  const ok = rows.every((row) => Math.abs(apply(row, x) - row.rhs) <= RESIDUAL_TOLERANCE_MM)
+  const ok = rows.every((row) => Math.abs(apply(row, x) - row.rhs) <= RESIDUAL_TOLERANCE)
   return ok ? x : null
 }
 
