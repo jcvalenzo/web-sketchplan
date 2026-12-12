@@ -77,6 +77,20 @@ export function fitBounds(b: Bounds, size: Size, marginPx = 0): Viewport {
   }
 }
 
+/**
+ * Caja que muestra "Ajustar a pantalla": el contenido con `margin` alrededor, y como mínimo `minimum`
+ * (así un plano vacío o pequeño no queda con un zoom exagerado).
+ */
+export function contentView(content: Bounds | null, minimum: Bounds, margin: number): Bounds {
+  if (!content) return minimum
+  return {
+    minX: Math.min(minimum.minX, content.minX - margin),
+    minY: Math.min(minimum.minY, content.minY - margin),
+    maxX: Math.max(minimum.maxX, content.maxX + margin),
+    maxY: Math.max(minimum.maxY, content.maxY + margin),
+  }
+}
+
 function midpoint(a: Vec, b: Vec): Vec {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
 }

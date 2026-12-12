@@ -1,4 +1,5 @@
-// Acceso a localStorage para las preferencias. Puede no existir o lanzar (modo privado, permisos): en ese caso se usan los valores por defecto.
+// Acceso a localStorage para las preferencias. Puede no existir o lanzar (modo privado, permisos):
+// en ese caso se usan los valores por defecto.
 import { DEFAULT_PREFERENCES, PREFERENCES_KEY, parsePreferences, serializePreferences } from '../domain/preferences'
 import type { Preferences } from '../domain/preferences'
 

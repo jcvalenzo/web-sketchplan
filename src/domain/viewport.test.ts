@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_ZOOM, MIN_ZOOM, fitBounds, panBy, pinch, screenToWorld, worldToScreen, zoomAt } from './viewport'
+import { MAX_ZOOM, MIN_ZOOM, contentView, fitBounds, panBy, pinch, screenToWorld, worldToScreen, zoomAt } from './viewport'
 import type { Viewport } from './viewport'
 
 const view: Viewport = { x: -1234.5, y: 678.9, zoom: 0.37 }
@@ -11,7 +11,11 @@ function expectClose(a: { x: number; y: number }, b: { x: number; y: number }) {
 
 describe('viewport', () => {
   it('pantalla a mundo y mundo a pantalla son inversas', () => {
-    for (const p of [{ x: 0, y: 0 }, { x: 4000, y: -250.5 }, { x: -1e5, y: 3.25 }]) {
+    for (const p of [
+      { x: 0, y: 0 },
+      { x: 4000, y: -250.5 },
+      { x: -1e5, y: 3.25 },
+    ]) {
       expectClose(screenToWorld(view, worldToScreen(view, p)), p)
       expectClose(worldToScreen(view, screenToWorld(view, p)), p)
     }
@@ -30,7 +34,19 @@ describe('viewport', () => {
   it('respeta los límites de zoom', () => {
     expect(zoomAt(view, { x: 0, y: 0 }, 1e9).zoom).toBe(MAX_ZOOM)
     expect(zoomAt(view, { x: 0, y: 0 }, 1e-9).zoom).toBe(MIN_ZOOM)
-    expect(pinch(view, [{ x: 0, y: 0 }, { x: 1, y: 0 }], [{ x: 0, y: 0 }, { x: 1e9, y: 0 }]).zoom).toBe(MAX_ZOOM)
+    expect(
+      pinch(
+        view,
+        [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+        ],
+        [
+          { x: 0, y: 0 },
+          { x: 1e9, y: 0 },
+        ],
+      ).zoom,
+    ).toBe(MAX_ZOOM)
     expect(fitBounds({ minX: 0, minY: 0, maxX: 1e-6, maxY: 1e-6 }, { w: 800, h: 600 }).zoom).toBe(MAX_ZOOM)
   })
 
@@ -41,8 +57,14 @@ describe('viewport', () => {
   })
 
   it('el pellizco deja bajo el punto medio de los dedos el punto del mundo que tenía al empezar', () => {
-    const from: [{ x: number; y: number }, { x: number; y: number }] = [{ x: 100, y: 100 }, { x: 200, y: 100 }]
-    const to: [{ x: number; y: number }, { x: number; y: number }] = [{ x: 150, y: 220 }, { x: 350, y: 220 }]
+    const from: [{ x: number; y: number }, { x: number; y: number }] = [
+      { x: 100, y: 100 },
+      { x: 200, y: 100 },
+    ]
+    const to: [{ x: number; y: number }, { x: number; y: number }] = [
+      { x: 150, y: 220 },
+      { x: 350, y: 220 },
+    ]
     const next = pinch(view, from, to)
     expect(next.zoom).toBeCloseTo(view.zoom * 2, 9)
     expectClose(screenToWorld(next, { x: 250, y: 220 }), screenToWorld(view, { x: 150, y: 100 }))
@@ -57,5 +79,17 @@ describe('viewport', () => {
     expect(topLeft.x).toBeCloseTo(20, 6)
     expect(bottomRight.x).toBeCloseTo(980, 6)
     expect((topLeft.y + bottomRight.y) / 2).toBeCloseTo(400, 6)
+  })
+
+  it('ajustar a pantalla muestra el contenido con margen, y como mínimo la caja base', () => {
+    const minimum = { minX: 0, minY: 0, maxX: 100, maxY: 70 }
+    expect(contentView(null, minimum, 5)).toEqual(minimum)
+    expect(contentView({ minX: 10, minY: 10, maxX: 20, maxY: 20 }, minimum, 5)).toEqual(minimum)
+    expect(contentView({ minX: -50, minY: 10, maxX: 300, maxY: 20 }, minimum, 5)).toEqual({
+      minX: -55,
+      minY: 0,
+      maxX: 305,
+      maxY: 70,
+    })
   })
 })

@@ -10,9 +10,7 @@ import type { DisplayUnit } from './units'
 const MIN_LENGTH = 1e-6
 
 export type MeasureResult =
-  | { ok: true; plan: Plan }
-  | { ok: false; reason: 'invalid' }
-  | { ok: false; reason: 'conflict'; conflicts: string[] }
+  { ok: true; plan: Plan } | { ok: false; reason: 'invalid' } | { ok: false; reason: 'conflict'; conflicts: string[] }
 
 /**
  * Asigna (o quita, con undefined) la medida de un segmento y actualiza la escala:

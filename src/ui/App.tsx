@@ -1,58 +1,39 @@
-import { useEffect, useState } from 'react'
-import { Grid3x3, Magnet, Redo2, Save, Trash2, Undo2, WandSparkles } from 'lucide-react'
-import { APP_NAME } from '../appName'
-import {
-  addCircle,
-  addOpening,
-  addRectangle,
-  addText,
-  distance,
-  removeElement,
-  setCircleMeasure,
-  setOpeningWidth,
-  setText,
-} from '../domain/figures'
+import { useCallback, useState } from 'react'
+import { addCircle, addOpening, addRectangle, addText, distance, removeElement } from '../domain/figures'
 import type { EditResult } from '../domain/figures'
 import { createHistory, push, redo, undo } from '../domain/history'
-import type { Preferences } from '../domain/preferences'
-import { TOOL_HELP } from '../domain/tools'
 import { addPolyline, clearPlan, createEmptyPlan, isEmptyPlan } from '../domain/plan'
 import type { Plan, Vec } from '../domain/plan'
 import { applyMeasure } from '../domain/scale'
 import { EMPTY_SELECTION, movePoints, selectInRect } from '../domain/selection'
 import { simplifyStroke } from '../domain/simplify'
 import { straighten } from '../domain/straighten'
+import { TOOL_INFO } from '../domain/tools'
+import type { Tool } from '../domain/tools'
 import type { DisplayUnit } from '../domain/units'
 import { Canvas } from './Canvas'
 import { ConfirmModal } from './ConfirmModal'
-import { MeasurePanel } from './MeasurePanel'
-import { loadPreferences, savePreferences } from './storage'
-import { TextPanel } from './TextPanel'
-import { BarSwitch, IconButton, OptionSelect } from './controls'
-import type { Option } from './controls'
-import { TOOLS, ToolPanel, toolForKey } from './ToolPanel'
-import type { Tool } from './ToolPanel'
+import { PropertiesPanel } from './PropertiesPanel'
+import { ToolPanel } from './ToolPanel'
+import { TopBar } from './TopBar'
+import { usePreferences } from './usePreferences'
+import { useShortcuts } from './useShortcuts'
 
 /** Tolerancia de simplificación y distancia para cerrar un trazo, en píxeles de pantalla. */
 const SIMPLIFY_PX = 8
 const CLOSE_PX = 25
 /** Distancia máxima (px) entre el toque y una línea para colocar una puerta o ventana. */
 const HIT_PX = 12
-/** Los planos todavía no tienen nombre ni se guardan: se muestra uno fijo. */
-const DRAWING_NAME = 'Sin título'
-const UNIT_OPTIONS: ReadonlyArray<Option<DisplayUnit>> = [
-  { value: 'auto', label: 'auto' },
-  { value: 'cm', label: 'cm' },
-  { value: 'm', label: 'm' },
-]
-/** Atajo del interruptor "Ajustar a cuadrícula". */
-const SNAP_KEY = 'A'
 
 interface AppProps {
   /** Plano inicial; por defecto vacío. */
   initialPlan?: Plan
 }
 
+/**
+ * Coordina el estado del editor: el plano con su historial, la selección y los mensajes.
+ * Las reglas del plano están en src/domain; aquí solo se aplican sus resultados.
+ */
 export function App({ initialPlan }: AppProps) {
   const [history, setHistory] = useState(() => createHistory<Plan>(initialPlan ?? createEmptyPlan()))
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -62,55 +43,37 @@ export function App({ initialPlan }: AppProps) {
   const [unit, setUnit] = useState<DisplayUnit>('auto')
   const [confirmingClear, setConfirmingClear] = useState(false)
   const [tool, setTool] = useState<Tool>('freehand')
-  const [prefs, setPrefs] = useState(loadPreferences)
   /** Cada vez que se pide editar una medida desde el lienzo, el panel se vuelve a montar con el foco en el campo. */
   const [measureEdit, setMeasureEdit] = useState(0)
+  const { prefs, setPref, togglePref } = usePreferences()
 
   const plan = history.present
-  const segment = plan.segments.find((s) => s.id === selectedId)
-  const circle = plan.circles.find((c) => c.id === selectedId)
-  const opening = plan.openings.find((o) => o.id === selectedId)
-  const text = plan.texts.find((t) => t.id === selectedId)
-  // Ids que ya no existen (por deshacer o borrar) no se cuentan.
-  const groupPoints = group.pointIds.filter((id) => plan.points.some((p) => p.id === id)).length
-  const groupSegments = group.segmentIds.filter((id) => plan.segments.some((s) => s.id === id)).length
+  const toggleSnap = useCallback(() => togglePref('snap'), [togglePref])
+  useShortcuts(!confirmingClear, { onTool: setTool, onToggleSnap: toggleSnap })
 
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if (confirmingClear || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea')) return
-      if (e.key.toUpperCase() === SNAP_KEY) {
-        setPrefs((p) => ({ ...p, snap: !p.snap }))
-        return
-      }
-      const next = toolForKey(e.key)
-      if (next) setTool(next)
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [confirmingClear])
-
-  useEffect(() => savePreferences(prefs), [prefs])
-
-  function setPref<K extends keyof Preferences>(key: K, value: Preferences[K]) {
-    setPrefs((p) => ({ ...p, [key]: value }))
-  }
-
+  /** Guarda un nuevo estado del plano en el historial y limpia los avisos. */
   function commit(next: Plan) {
     setHistory((h) => push(h, next))
     setConflicts([])
     setMessage(null)
   }
 
+  /** Muestra por qué no se aplicó un cambio, marcando en rojo los elementos en conflicto si los hay. */
+  function fail(text: string, conflictIds: string[] = []) {
+    setConflicts(conflictIds)
+    setMessage(text)
+  }
+
   /** Aplica el resultado de una edición del dominio; si crea un elemento, lo selecciona. */
   function apply(result: EditResult) {
-    if (!result.ok) {
-      setConflicts([])
-      setMessage(result.error)
-      return
-    }
+    if (!result.ok) return fail(result.error)
     commit(result.plan)
     if (result.id) setSelectedId(result.id)
+  }
+
+  function clearSelection() {
+    setSelectedId(null)
+    setGroup(EMPTY_SELECTION)
   }
 
   function handleGesture(points: Vec[], unitsPerPx: number, raw: Vec[]) {
@@ -142,9 +105,15 @@ export function App({ initialPlan }: AppProps) {
     }
   }
 
-  function clearSelection() {
-    setSelectedId(null)
-    setGroup(EMPTY_SELECTION)
+  function handleStroke(raw: Vec[], unitsPerPx: number) {
+    const { vertices, closed } = simplifyStroke(raw, SIMPLIFY_PX * unitsPerPx, CLOSE_PX * unitsPerPx)
+    const tooShort = vertices.length < 2 || distance(vertices[0], vertices[1]) < SIMPLIFY_PX * unitsPerPx
+    if (tooShort) {
+      // Un toque sin trazo sobre el fondo quita la selección.
+      clearSelection()
+      return
+    }
+    commit(addPolyline(plan, vertices, closed))
   }
 
   /** Rectángulo de selección: si queda una sola línea, también se abre su medida. */
@@ -156,23 +125,10 @@ export function App({ initialPlan }: AppProps) {
 
   function handleMove(pointIds: string[], delta: Vec) {
     const result = movePoints(plan, pointIds, delta)
-    if (result.ok) {
-      commit(result.plan)
-    } else {
-      setConflicts(result.conflicts)
-      setMessage('Ese movimiento no calza con las medidas (marcadas en rojo). El plano no se modificó.')
+    if (!result.ok) {
+      return fail('Ese movimiento no calza con las medidas (marcadas en rojo). El plano no se modificó.', result.conflicts)
     }
-  }
-
-  function handleStroke(raw: Vec[], unitsPerPx: number) {
-    const { vertices, closed } = simplifyStroke(raw, SIMPLIFY_PX * unitsPerPx, CLOSE_PX * unitsPerPx)
-    const tooShort = vertices.length < 2 || distance(vertices[0], vertices[1]) < SIMPLIFY_PX * unitsPerPx
-    if (tooShort) {
-      // Un toque sin trazo sobre el fondo quita la selección.
-      clearSelection()
-      return
-    }
-    commit(addPolyline(plan, vertices, closed))
+    commit(result.plan)
   }
 
   function handleEditMeasure(segmentId: string) {
@@ -193,26 +149,20 @@ export function App({ initialPlan }: AppProps) {
 
   function handleStraighten() {
     const result = straighten(plan)
-    if (result.ok) {
-      commit(result.plan)
-      setMessage('Plano enderezado.')
-    } else {
-      setConflicts(result.conflicts)
-      setMessage('Hay medidas incompatibles (marcadas en rojo). Corrígelas; el plano no se modificó.')
+    if (!result.ok) {
+      return fail('Hay medidas incompatibles (marcadas en rojo). Corrígelas; el plano no se modificó.', result.conflicts)
     }
+    commit(result.plan)
+    setMessage('Plano enderezado.')
   }
 
   function handleMeasure(segmentId: string, mm: number | undefined) {
     const result = applyMeasure(plan, segmentId, mm)
-    if (result.ok) {
-      commit(result.plan)
-    } else if (result.reason === 'conflict') {
-      setConflicts(result.conflicts)
-      setMessage('Esa medida no calza con otras (marcadas en rojo). El plano no se modificó.')
-    } else {
-      setConflicts([])
-      setMessage('Medida no válida para este segmento.')
+    if (result.ok) return commit(result.plan)
+    if (result.reason === 'conflict') {
+      return fail('Esa medida no calza con otras (marcadas en rojo). El plano no se modificó.', result.conflicts)
     }
+    fail('Medida no válida para este segmento.')
   }
 
   function handleClear() {
@@ -230,37 +180,22 @@ export function App({ initialPlan }: AppProps) {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="topbar-title">
-          <h1 className="app-name">{APP_NAME}</h1>
-          <span className="drawing-name" title="Nombre del dibujo">
-            {DRAWING_NAME}
-          </span>
-        </div>
-        <div className="topbar-group">
-          <IconButton icon={Undo2} label="Deshacer" onClick={() => step(undo)} disabled={!history.past.length} />
-          <IconButton icon={Redo2} label="Rehacer" onClick={() => step(redo)} disabled={!history.future.length} />
-          <IconButton icon={WandSparkles} label="Enderezar" onClick={handleStraighten} disabled={!plan.segments.length} />
-          <OptionSelect label="Unidad del plano" options={UNIT_OPTIONS} value={unit} onChange={setUnit} />
-          <IconButton icon={Trash2} label="Limpiar todo" onClick={() => setConfirmingClear(true)} disabled={isEmptyPlan(plan)} />
-        </div>
-        <div className="topbar-group">
-          <BarSwitch icon={Grid3x3} label="Mostrar cuadrícula" checked={prefs.showGrid} onChange={(v) => setPref('showGrid', v)} />
-          <BarSwitch
-            icon={Magnet}
-            label="Ajustar a cuadrícula"
-            shortcut={SNAP_KEY}
-            checked={prefs.snap}
-            onChange={(v) => setPref('snap', v)}
-          />
-          {/* Guardar todavía no existe: el botón queda visible pero desactivado. */}
-          <IconButton icon={Save} label="Guardar" description="Guardar (próximamente)" className="save" disabled>
-            <span className="soon">Próximamente</span>
-          </IconButton>
-        </div>
-      </header>
+      <TopBar
+        canUndo={history.past.length > 0}
+        canRedo={history.future.length > 0}
+        canStraighten={plan.segments.length > 0}
+        canClear={!isEmptyPlan(plan)}
+        unit={unit}
+        prefs={prefs}
+        onUndo={() => step(undo)}
+        onRedo={() => step(redo)}
+        onStraighten={handleStraighten}
+        onClear={() => setConfirmingClear(true)}
+        onUnitChange={setUnit}
+        onPrefChange={setPref}
+      />
       <p className="help-line" aria-live="polite">
-        <strong>{TOOLS.find((t) => t.id === tool)?.label}:</strong> {TOOL_HELP[tool]}
+        <strong>{TOOL_INFO[tool].label}:</strong> {TOOL_INFO[tool].help}
       </p>
       <main className="canvas-area">
         <Canvas
@@ -278,52 +213,17 @@ export function App({ initialPlan }: AppProps) {
           onMove={handleMove}
         />
       </main>
-      <section className="panel props" aria-labelledby="props-title">
-        <h2 id="props-title" className="panel-title">
-          Propiedades
-        </h2>
-        {groupPoints > 1 && (
-          <p className="hint">
-            {groupPoints} vértices y {groupSegments} {groupSegments === 1 ? 'línea seleccionada' : 'líneas seleccionadas'}. Arrastra
-            una para mover todo junto.
-          </p>
-        )}
-        {!segment && !circle && !opening && !text && groupPoints <= 1 && (
-          <p className="hint">Selecciona una línea, círculo, puerta, ventana o texto para editarlo.</p>
-        )}
-      {segment && (
-        <MeasurePanel
-          key={`${segment.id}:${measureEdit}`}
-          current={segment.measure}
-          unit={unit}
-          autoFocus={measureEdit > 0}
-          onSave={(mm) => handleMeasure(segment.id, mm)}
-        />
-      )}
-      {circle && (
-        <MeasurePanel
-          key={circle.id}
-          label="Radio"
-          current={circle.measure}
-          unit={unit}
-          onSave={(mm) => apply(setCircleMeasure(plan, circle.id, mm))}
-        />
-      )}
-      {opening && (
-        <MeasurePanel
-          key={opening.id}
-          label="Ancho"
-          removable={false}
-          current={opening.width}
-          unit={unit}
-          onSave={(mm) => apply(setOpeningWidth(plan, opening.id, mm))}
-        />
-      )}
-      {text && <TextPanel key={text.id} current={text.text} onSave={(value) => apply(setText(plan, text.id, value))} />}
-        <div role="status">
-          {message && <div className={conflicts.length ? 'message negative' : 'message info'}>{message}</div>}
-        </div>
-      </section>
+      <PropertiesPanel
+        plan={plan}
+        selectedId={selectedId}
+        group={group}
+        unit={unit}
+        measureEdit={measureEdit}
+        message={message}
+        isError={conflicts.length > 0}
+        onSegmentMeasure={handleMeasure}
+        onEdit={apply}
+      />
       <ToolPanel active={tool} onChange={setTool} />
       {confirmingClear && (
         <ConfirmModal

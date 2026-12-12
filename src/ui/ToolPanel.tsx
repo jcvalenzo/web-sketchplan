@@ -1,26 +1,21 @@
 import { ToggleGroup } from '@ark-ui/react/toggle-group'
 import { AppWindow, Circle, DoorOpen, Eraser, Minus, MousePointer2, Pencil, Square, Type } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { ALL_TOOLS, TOOL_INFO } from '../domain/tools'
 import type { Tool } from '../domain/tools'
 import { useMediaQuery } from './controls'
 
-export type { Tool }
-
-/** Herramientas con su ícono y atajo de teclado. */
-export const TOOLS: ReadonlyArray<{ id: Tool; label: string; icon: LucideIcon; key: string }> = [
-  { id: 'select', label: 'Seleccionar', icon: MousePointer2, key: 'S' },
-  { id: 'freehand', label: 'Trazo libre', icon: Pencil, key: 'D' },
-  { id: 'line', label: 'Línea', icon: Minus, key: 'L' },
-  { id: 'rect', label: 'Rectángulo', icon: Square, key: 'R' },
-  { id: 'circle', label: 'Círculo', icon: Circle, key: 'C' },
-  { id: 'door', label: 'Puerta', icon: DoorOpen, key: 'P' },
-  { id: 'window', label: 'Ventana', icon: AppWindow, key: 'V' },
-  { id: 'text', label: 'Texto', icon: Type, key: 'T' },
-  { id: 'erase', label: 'Borrar elemento', icon: Eraser, key: 'E' },
-]
-
-export function toolForKey(key: string): Tool | undefined {
-  return TOOLS.find((t) => t.key === key.toUpperCase())?.id
+/** Ícono de cada herramienta; el resto de sus datos está en TOOL_INFO. */
+const TOOL_ICONS: Record<Tool, LucideIcon> = {
+  select: MousePointer2,
+  freehand: Pencil,
+  line: Minus,
+  rect: Square,
+  circle: Circle,
+  door: DoorOpen,
+  window: AppWindow,
+  text: Type,
+  erase: Eraser,
 }
 
 interface ToolPanelProps {
@@ -40,17 +35,21 @@ export function ToolPanel({ active, onChange }: ToolPanelProps) {
       deselectable={false}
       value={[active]}
       onValueChange={(d) => {
-        const next = TOOLS.find((t) => t.id === d.value[0])
-        if (next) onChange(next.id)
+        const next = ALL_TOOLS.find((t) => t === d.value[0])
+        if (next) onChange(next)
       }}
     >
-      {TOOLS.map(({ id, label, icon: Icon, key }) => (
-        <ToggleGroup.Item key={id} value={id} className="tool" aria-keyshortcuts={key} title={`${label} (${key})`}>
-          <Icon aria-hidden="true" />
-          <span className="tool-label">{label}</span>
-          <kbd>{key}</kbd>
-        </ToggleGroup.Item>
-      ))}
+      {ALL_TOOLS.map((id) => {
+        const { label, key } = TOOL_INFO[id]
+        const Icon = TOOL_ICONS[id]
+        return (
+          <ToggleGroup.Item key={id} value={id} className="tool" aria-keyshortcuts={key} title={`${label} (${key})`}>
+            <Icon aria-hidden="true" />
+            <span className="tool-label">{label}</span>
+            <kbd>{key}</kbd>
+          </ToggleGroup.Item>
+        )
+      })}
     </ToggleGroup.Root>
   )
 }

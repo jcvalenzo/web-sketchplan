@@ -67,9 +67,22 @@ export function straighten(plan: Plan): StraightenResult {
     const v = { x: x0[2 * j] - x0[2 * i], y: x0[2 * j + 1] - x0[2 * i + 1] }
     const d = snapDirection(v)
     if (!d) continue
-    const xi = 2 * i, yi = 2 * i + 1, xj = 2 * j, yj = 2 * j + 1
+    const xi = 2 * i,
+      yi = 2 * i + 1,
+      xj = 2 * j,
+      yj = 2 * j + 1
     // −d.y·Δx + d.x·Δy = 0
-    const directionOnly: Row[] = [{ terms: [[xj, -d.y], [xi, d.y], [yj, d.x], [yi, -d.x]], rhs: 0 }]
+    const directionOnly: Row[] = [
+      {
+        terms: [
+          [xj, -d.y],
+          [xi, d.y],
+          [yj, d.x],
+          [yi, -d.x],
+        ],
+        rhs: 0,
+      },
+    ]
     if (isValidMeasure(s.measure)) {
       const sign = v.x * d.x + v.y * d.y >= 0 ? 1 : -1
       const L = (s.measure / mmPerUnit) * sign
@@ -77,8 +90,20 @@ export function straighten(plan: Plan): StraightenResult {
         segmentId: s.id,
         measured: true,
         rows: [
-          { terms: [[xj, 1], [xi, -1]], rhs: L * d.x },
-          { terms: [[yj, 1], [yi, -1]], rhs: L * d.y },
+          {
+            terms: [
+              [xj, 1],
+              [xi, -1],
+            ],
+            rhs: L * d.x,
+          },
+          {
+            terms: [
+              [yj, 1],
+              [yi, -1],
+            ],
+            rhs: L * d.y,
+          },
         ],
         directionOnly,
       })

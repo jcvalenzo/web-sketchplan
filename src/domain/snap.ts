@@ -36,3 +36,13 @@ export function snapToGridOrVertex(p: Vec, o: Pick<SnapOptions, 'step' | 'vertic
   if (!(o.step > 0) || !Number.isFinite(o.step)) return p
   return { x: Math.round(p.x / o.step) * o.step, y: Math.round(p.y / o.step) * o.step }
 }
+
+/**
+ * Desplazamiento al arrastrar vértices: el ancla (el vértice más cercano al puntero) se mueve lo que el puntero
+ * y, si hay opciones de ajuste, cae en la cuadrícula o en otro vértice. Sin opciones el movimiento es libre.
+ */
+export function dragDelta(anchor: Vec, pointerDelta: Vec, snap: Pick<SnapOptions, 'step' | 'vertices' | 'capture'> | null): Vec {
+  const target = { x: anchor.x + pointerDelta.x, y: anchor.y + pointerDelta.y }
+  const end = snap ? snapToGridOrVertex(target, snap) : target
+  return { x: end.x - anchor.x, y: end.y - anchor.y }
+}

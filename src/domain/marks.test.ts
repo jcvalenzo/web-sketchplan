@@ -9,11 +9,22 @@ describe('marcas y vértices', () => {
     expect(q.x).toBeCloseTo(5)
     expect(Math.abs(p.y - q.y)).toBeCloseTo(4)
     expect(p.y + q.y).toBeCloseTo(0)
-    expect(midpointTick({ x: 1, y: 1 }, { x: 1, y: 1 }, 2)).toEqual([{ x: 1, y: 1 }, { x: 1, y: 1 }])
+    expect(midpointTick({ x: 1, y: 1 }, { x: 1, y: 1 }, 2)).toEqual([
+      { x: 1, y: 1 },
+      { x: 1, y: 1 },
+    ])
   })
 
   it('tocar un vértice elige el segmento seleccionado si llega a él, o el primero que llega', () => {
-    const plan = addPolyline(createEmptyPlan(), [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], false)
+    const plan = addPolyline(
+      createEmptyPlan(),
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      false,
+    )
     expect(segmentAtVertex(plan, 'p2', null)).toBe('s1')
     expect(segmentAtVertex(plan, 'p2', 's2')).toBe('s2')
     expect(segmentAtVertex(plan, 'p1', 's2')).toBe('s1')

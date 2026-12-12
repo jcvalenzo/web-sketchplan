@@ -25,7 +25,14 @@ async function flip(name: string, expected: boolean) {
 }
 
 function measuredPlan() {
-  const plan = addPolyline(createEmptyPlan(), [{ x: 0, y: 0 }, { x: 400, y: 0 }], false)
+  const plan = addPolyline(
+    createEmptyPlan(),
+    [
+      { x: 0, y: 0 },
+      { x: 400, y: 0 },
+    ],
+    false,
+  )
   const result = applyMeasure(plan, 's1', 4000)
   if (!result.ok) throw new Error('medida rechazada')
   return result.plan

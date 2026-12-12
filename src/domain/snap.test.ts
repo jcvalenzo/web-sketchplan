@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FIXED_GRID, gridStep, snapStep } from './grid'
-import { snapPoint, snapToGridOrVertex } from './snap'
+import { dragDelta, snapPoint, snapToGridOrVertex } from './snap'
 import type { SnapOptions } from './snap'
 import type { Tool } from './tools'
 
@@ -18,14 +18,20 @@ describe('snapPoint', () => {
   })
 
   it('un vértice dentro de la distancia de captura tiene prioridad sobre la cuadrícula', () => {
-    const vertices = [{ x: 22.5, y: 41.5 }, { x: 100, y: 100 }]
+    const vertices = [
+      { x: 22.5, y: 41.5 },
+      { x: 100, y: 100 },
+    ]
     expect(snapPoint({ x: 21, y: 40 }, { ...base, vertices })).toEqual({ x: 22.5, y: 41.5 })
     // fuera de la captura, vuelve a la cuadrícula
     expect(snapPoint({ x: 18, y: 38 }, { ...base, vertices })).toEqual({ x: 20, y: 40 })
   })
 
   it('con varios vértices dentro de la captura elige el más cercano', () => {
-    const vertices = [{ x: 2, y: 0 }, { x: 0, y: 1 }]
+    const vertices = [
+      { x: 2, y: 0 },
+      { x: 0, y: 1 },
+    ]
     expect(snapPoint({ x: 0, y: 0 }, { ...base, vertices })).toEqual({ x: 0, y: 1 })
   })
 
@@ -58,5 +64,17 @@ describe('snapToGridOrVertex', () => {
   it('ajusta sin mirar la herramienta (se usa al mover vértices)', () => {
     expect(snapToGridOrVertex({ x: 21, y: 38 }, { step: 10, vertices: [], capture: 3 })).toEqual({ x: 20, y: 40 })
     expect(snapToGridOrVertex({ x: 21, y: 38 }, { step: 10, vertices: [{ x: 22, y: 37 }], capture: 3 })).toEqual({ x: 22, y: 37 })
+  })
+})
+
+describe('dragDelta', () => {
+  it('sin ajuste, el desplazamiento es el del puntero', () => {
+    expect(dragDelta({ x: 3, y: 4 }, { x: 12.5, y: -1 }, null)).toEqual({ x: 12.5, y: -1 })
+  })
+
+  it('con ajuste, el ancla termina en la cuadrícula o en un vértice', () => {
+    const snap = { step: 10, vertices: [{ x: 50, y: 50 }], capture: 3 }
+    expect(dragDelta({ x: 3, y: 4 }, { x: 12.5, y: -1 }, snap)).toEqual({ x: 17, y: -4 })
+    expect(dragDelta({ x: 0, y: 0 }, { x: 49, y: 51 }, snap)).toEqual({ x: 50, y: 50 })
   })
 })

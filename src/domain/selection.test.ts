@@ -6,7 +6,16 @@ import { EMPTY_SELECTION, movePoints, nearestPoint, pointsToMove, selectInRect }
 
 /** Rectángulo 400 × 300 (p1 arriba a la izquierda, en sentido horario) con las medidas dadas en mm. */
 function rectangle(measures: Record<string, number>): Plan {
-  let plan = addPolyline(createEmptyPlan(), [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 0, y: 300 }], true)
+  let plan = addPolyline(
+    createEmptyPlan(),
+    [
+      { x: 0, y: 0 },
+      { x: 400, y: 0 },
+      { x: 400, y: 300 },
+      { x: 0, y: 300 },
+    ],
+    true,
+  )
   for (const [id, mm] of Object.entries(measures)) {
     const r = applyMeasure(plan, id, mm)
     if (!r.ok) throw new Error(`medida rechazada: ${id}`)

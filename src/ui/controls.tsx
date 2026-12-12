@@ -1,5 +1,5 @@
 // Controles compartidos sobre Ark UI (sin estilos propios: el aspecto sale de theme.css y styles.css).
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { Portal } from '@ark-ui/react/portal'
 import { Select, createListCollection } from '@ark-ui/react/select'
@@ -38,7 +38,13 @@ interface IconButtonProps {
 export function IconButton({ icon: Icon, label, description = label, onClick, disabled, className, children }: IconButtonProps) {
   return (
     <Hint label={description}>
-      <button type="button" className={className ? `btn ${className}` : 'btn'} aria-label={description} onClick={onClick} disabled={disabled}>
+      <button
+        type="button"
+        className={className ? `btn ${className}` : 'btn'}
+        aria-label={description}
+        onClick={onClick}
+        disabled={disabled}
+      >
         <Icon aria-hidden="true" /> <span className="btn-text">{label}</span>
         {children}
       </button>
@@ -85,7 +91,7 @@ interface OptionSelectProps<T extends string> {
 
 /** Lista desplegable de una opción. El nombre (`label`) queda para lectores de pantalla. */
 export function OptionSelect<T extends string>({ label, options, value, onChange }: OptionSelectProps<T>) {
-  const collection = createListCollection({ items: [...options] })
+  const collection = useMemo(() => createListCollection({ items: [...options] }), [options])
   return (
     <Select.Root
       className="select"

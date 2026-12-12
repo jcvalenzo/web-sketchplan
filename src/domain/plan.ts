@@ -98,8 +98,14 @@ export function idCounter(ids: string[], prefix: string): () => string {
 export function addPolyline(plan: Plan, vertices: Vec[], closed: boolean): Plan {
   const valid = vertices.filter((v) => Number.isFinite(v.x) && Number.isFinite(v.y))
   if (valid.length < 2) return plan
-  const nextP = idCounter(plan.points.map((p) => p.id), 'p')
-  const nextS = idCounter(plan.segments.map((s) => s.id), 's')
+  const nextP = idCounter(
+    plan.points.map((p) => p.id),
+    'p',
+  )
+  const nextS = idCounter(
+    plan.segments.map((s) => s.id),
+    's',
+  )
   const points: Point[] = valid.map((v) => ({ id: nextP(), x: v.x, y: v.y }))
   const segments: Segment[] = []
   for (let i = 0; i < points.length - 1; i++) {

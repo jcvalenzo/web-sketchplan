@@ -17,7 +17,8 @@ interface MeasurePanelProps {
   onSave: (mm: number | undefined) => void
 }
 
-export function MeasurePanel({ current, unit: planUnit, label = 'Medida', removable = true, autoFocus = false, onSave }: MeasurePanelProps) {
+export function MeasurePanel(props: MeasurePanelProps) {
+  const { current, unit: planUnit, label = 'Medida', removable = true, autoFocus = false, onSave } = props
   const id = useId()
   const [unit, setUnit] = useState<Unit>(planUnit === 'cm' ? 'cm' : 'm')
   const [text, setText] = useState(current === undefined ? '' : String(current / (unit === 'cm' ? 10 : 1000)).replace('.', ','))
@@ -51,7 +52,12 @@ export function MeasurePanel({ current, unit: planUnit, label = 'Medida', remova
           className="text-input"
         />
       </div>
-      <select className="native-select" value={unit} onChange={(e) => setUnit(e.target.value === 'cm' ? 'cm' : 'm')} aria-label="Unidad">
+      <select
+        className="native-select"
+        value={unit}
+        onChange={(e) => setUnit(e.target.value === 'cm' ? 'cm' : 'm')}
+        aria-label="Unidad"
+      >
         <option value="m">m</option>
         <option value="cm">cm</option>
       </select>

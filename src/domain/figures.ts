@@ -35,7 +35,10 @@ export function addCircle(plan: Plan, center: Vec, radius: number): EditResult {
   if (!isFiniteVec(center) || !Number.isFinite(radius) || radius <= 0) {
     return { ok: false, error: 'El radio debe ser mayor que cero.' }
   }
-  const id = idCounter(plan.circles.map((c) => c.id), 'c')()
+  const id = idCounter(
+    plan.circles.map((c) => c.id),
+    'c',
+  )()
   return { ok: true, id, plan: { ...plan, circles: [...plan.circles, { id, center, radius }] } }
 }
 
@@ -96,8 +99,12 @@ export function addOpening(plan: Plan, kind: OpeningKind, at: Vec, tolerance: nu
   const width = widthMm ?? Math.min(DEFAULT_OPENING_MM[kind], segmentMm)
   const error = checkWidth(width, segmentMm)
   if (error) return { ok: false, error }
-  const id = idCounter(plan.openings.map((o) => o.id), 'o')()
-  return { ok: true, id, plan: { ...plan, openings: [...plan.openings, { id, kind, segmentId: hit.segmentId, t: hit.t, width }] } }
+  const id = idCounter(
+    plan.openings.map((o) => o.id),
+    'o',
+  )()
+  const opening: Opening = { id, kind, segmentId: hit.segmentId, t: hit.t, width }
+  return { ok: true, id, plan: { ...plan, openings: [...plan.openings, opening] } }
 }
 
 export function setOpeningWidth(plan: Plan, openingId: string, widthMm: unknown): EditResult {
@@ -106,7 +113,8 @@ export function setOpeningWidth(plan: Plan, openingId: string, widthMm: unknown)
   if (!o || !segmentMm) return { ok: false, error: 'El elemento no existe.' }
   const error = checkWidth(widthMm, segmentMm)
   if (error) return { ok: false, error }
-  return { ok: true, plan: { ...plan, openings: plan.openings.map((op) => (op.id === openingId ? { ...op, width: Number(widthMm) } : op)) } }
+  const openings = plan.openings.map((op) => (op.id === openingId ? { ...op, width: Number(widthMm) } : op))
+  return { ok: true, plan: { ...plan, openings } }
 }
 
 /** Extremos de una puerta o ventana, calculados desde su segmento (por eso lo sigue si se mueve). */
@@ -134,7 +142,10 @@ export function addText(plan: Plan, at: Vec, value: unknown): EditResult {
   const parsed = parseText(value)
   if (!parsed.ok) return parsed
   if (!isFiniteVec(at)) return { ok: false, error: 'Posición no válida.' }
-  const id = idCounter(plan.texts.map((t) => t.id), 't')()
+  const id = idCounter(
+    plan.texts.map((t) => t.id),
+    't',
+  )()
   return { ok: true, id, plan: { ...plan, texts: [...plan.texts, { id, at, text: parsed.text }] } }
 }
 

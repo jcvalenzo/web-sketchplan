@@ -56,7 +56,12 @@ describe('escala', () => {
 
   it('cambiar una medida que genera conflicto no modifica el plano y devuelve el aviso', () => {
     let plan = crookedRectangle()
-    for (const [id, mm] of [['s1', 4000], ['s2', 3000], ['s3', 4000], ['s4', 3000]] as const) {
+    for (const [id, mm] of [
+      ['s1', 4000],
+      ['s2', 3000],
+      ['s3', 4000],
+      ['s4', 3000],
+    ] as const) {
       plan = measure(plan, id, mm)
     }
     const before = structuredClone(plan)

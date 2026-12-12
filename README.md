@@ -27,6 +27,8 @@ npm run build    # revisa tipos y genera dist/
 ```sh
 npm run test     # pruebas unitarias (Vitest) y la prueba de UI (Testing Library)
 npm run lint     # ESLint en modo estricto
+npm run format   # da formato a todo con Prettier (.prettierrc.json)
+npm run format:check  # solo revisa el formato, sin cambiar archivos
 ```
 
 ## Cómo se usa
@@ -35,29 +37,29 @@ npm run lint     # ESLint en modo estricto
 
 Elige una herramienta en el panel de la derecha (abajo en pantallas angostas):
 
-| Herramienta | Atajo | Qué hace |
-|---|---|---|
-| Seleccionar | `S` | Toca un elemento para ver y editar sus propiedades. Arrastra una línea o un vértice para moverlo; arrastra sobre el vacío para elegir varios. |
-| Trazo libre | `D` | Arrastra para dibujar; el trazo se convierte en líneas rectas. Si terminas cerca de donde empezaste, la figura se cierra. Tocar una línea la selecciona. |
-| Línea | `L` | Arrastra de un extremo al otro. |
-| Rectángulo | `R` | Arrastra en diagonal: crea 4 líneas a escuadra, medibles como las demás. |
-| Círculo | `C` | Arrastra desde el centro hacia afuera. El radio es medible. |
-| Puerta | `P` | Toca una línea para colocarla (80 cm de ancho inicial). Si no hay línea bajo el dedo, no se coloca. |
-| Ventana | `V` | Igual que la puerta (120 cm de ancho inicial). |
-| Texto | `T` | Toca donde quieras la etiqueta y escribe el texto en el panel de propiedades. |
-| Borrar elemento | `E` | Toca un elemento para borrarlo. |
+| Herramienta     | Atajo | Qué hace                                                                                                                                                 |
+| --------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Seleccionar     | `S`   | Toca un elemento para ver y editar sus propiedades. Arrastra una línea o un vértice para moverlo; arrastra sobre el vacío para elegir varios.            |
+| Trazo libre     | `D`   | Arrastra para dibujar; el trazo se convierte en líneas rectas. Si terminas cerca de donde empezaste, la figura se cierra. Tocar una línea la selecciona. |
+| Línea           | `L`   | Arrastra de un extremo al otro.                                                                                                                          |
+| Rectángulo      | `R`   | Arrastra en diagonal: crea 4 líneas a escuadra, medibles como las demás.                                                                                 |
+| Círculo         | `C`   | Arrastra desde el centro hacia afuera. El radio es medible.                                                                                              |
+| Puerta          | `P`   | Toca una línea para colocarla (80 cm de ancho inicial). Si no hay línea bajo el dedo, no se coloca.                                                      |
+| Ventana         | `V`   | Igual que la puerta (120 cm de ancho inicial).                                                                                                           |
+| Texto           | `T`   | Toca donde quieras la etiqueta y escribe el texto en el panel de propiedades.                                                                            |
+| Borrar elemento | `E`   | Toca un elemento para borrarlo.                                                                                                                          |
 
 Los atajos no se activan mientras escribes en un campo. Con el teclado, `Tab` entra al panel de
 herramientas y las flechas cambian de herramienta.
 
 Otros atajos:
 
-| Tecla | Qué hace |
-|---|---|
-| `A` | Activa o desactiva "Ajustar a cuadrícula". |
-| `Alt` (mantener) | Desactiva el ajuste mientras dibujas. |
+| Tecla                            | Qué hace                                            |
+| -------------------------------- | --------------------------------------------------- |
+| `A`                              | Activa o desactiva "Ajustar a cuadrícula".          |
+| `Alt` (mantener)                 | Desactiva el ajuste mientras dibujas.               |
 | `Espacio` (mantener) + arrastrar | Desplaza la vista (con el puntero sobre el lienzo). |
-| Rueda | Zoom centrado en el puntero. |
+| Rueda                            | Zoom centrado en el puntero.                        |
 
 ### Ajustar a cuadrícula
 
@@ -143,13 +145,20 @@ Otros atajos:
 
 ## Estructura
 
-- `src/domain/`: lógica pura sin React ni DOM (modelo en mm, escala, unidades, figuras,
-  puertas y ventanas, textos, simplificación, enderezado, historial) y sus pruebas.
-- `src/ui/`: componentes React y lienzo SVG. `controls.tsx` reúne los controles sobre Ark UI
-  (botón con tooltip, interruptor, lista desplegable). `theme.css` es el único archivo de tema (todos los
-  colores, grosores y espaciados como variables CSS; hoy solo oscuro) y `styles.css` solo usa esas variables.
-- Las preferencias (cuadrícula visible) se guardan en `localStorage`; si faltan o no son válidas se usan
-  los valores por defecto.
+- `src/domain/`: lógica pura sin React ni DOM, con sus pruebas: modelo en mm, escala, unidades, figuras,
+  puertas y ventanas, textos, simplificación, enderezado, historial, vista (zoom), cuadrícula, ajuste,
+  etiquetas, selección y movimiento. `tools.ts` reúne todo lo que se sabe de cada herramienta (nombre, atajo,
+  ayuda, si se ajusta y si elige elementos): agregar una herramienta empieza ahí.
+- `src/ui/`: componentes React. La UI solo llama al dominio y muestra sus resultados.
+  - `App.tsx` coordina el estado del editor (plano con historial, selección y mensajes).
+  - `TopBar.tsx`, `PropertiesPanel.tsx`, `ToolPanel.tsx` y `ConfirmModal.tsx`: las partes de la pantalla.
+  - `Canvas.tsx` dibuja el plano y traduce los gestos; `canvas/hooks.ts` lo conecta con el DOM
+    (tamaño, rueda, Espacio) y `canvas/layers.tsx` tiene las piezas de dibujo sin estado.
+  - `controls.tsx` reúne los controles sobre Ark UI (botón con tooltip, interruptor, lista desplegable).
+  - `usePreferences.ts` y `storage.ts`: preferencias en `localStorage` (si faltan o no son válidas se usan
+    los valores por defecto). `useShortcuts.ts`: atajos de teclado.
+  - `theme.css` es el único archivo de tema (todos los colores, grosores y espaciados como variables CSS;
+    hoy solo oscuro) y `styles.css` solo usa esas variables.
 
 ## Limitaciones conocidas
 

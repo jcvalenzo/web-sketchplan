@@ -3,7 +3,22 @@ import { DEFAULT_PREFERENCES, parsePreferences, serializePreferences } from './p
 
 describe('preferencias', () => {
   it('valores inválidos o ausentes caen a los valores por defecto sin lanzar errores', () => {
-    for (const raw of [null, undefined, '', '{', 'null', '42', '"x"', '[]', '{}', '{"showGrid":"no"}', '{"showGrid":1}', '{"snap":"si"}', '{"snap":null}', 7]) {
+    for (const raw of [
+      null,
+      undefined,
+      '',
+      '{',
+      'null',
+      '42',
+      '"x"',
+      '[]',
+      '{}',
+      '{"showGrid":"no"}',
+      '{"showGrid":1}',
+      '{"snap":"si"}',
+      '{"snap":null}',
+      7,
+    ]) {
       expect(parsePreferences(raw)).toEqual(DEFAULT_PREFERENCES)
     }
   })

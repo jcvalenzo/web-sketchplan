@@ -27,7 +27,15 @@ function vector(plan: Plan, segmentId: string) {
 }
 
 /** Una pared horizontal de 4000 unidades (4 m sin escala). */
-const wall = () => addPolyline(createEmptyPlan(), [{ x: 0, y: 0 }, { x: 4000, y: 0 }], false)
+const wall = () =>
+  addPolyline(
+    createEmptyPlan(),
+    [
+      { x: 0, y: 0 },
+      { x: 4000, y: 0 },
+    ],
+    false,
+  )
 
 describe('rectángulo', () => {
   it('crea 4 segmentos con lados opuestos paralelos y ángulos de 90°', () => {
@@ -38,7 +46,13 @@ describe('rectángulo', () => {
     const dot = (a: typeof v1, b: typeof v1) => a.x * b.x + a.y * b.y
     expect(cross(v1, v3)).toBeCloseTo(0)
     expect(cross(v2, v4)).toBeCloseTo(0)
-    for (const [a, b] of [[v1, v2], [v2, v3], [v3, v4], [v4, v1]]) expect(dot(a, b)).toBeCloseTo(0)
+    for (const [a, b] of [
+      [v1, v2],
+      [v2, v3],
+      [v3, v4],
+      [v4, v1],
+    ])
+      expect(dot(a, b)).toBeCloseTo(0)
   })
 
   it('un arrastre sin ancho o sin alto se rechaza', () => {
@@ -79,10 +93,16 @@ describe('puertas y ventanas', () => {
     const plan = ok(addOpening(wall(), 'door', { x: 2000, y: 20 }, 50))
     const door = plan.openings[0]
     expect(door).toMatchObject({ kind: 'door', segmentId: 's1', width: 800 })
-    expect(openingEnds(plan, door)).toEqual([{ x: 1600, y: 0 }, { x: 2400, y: 0 }])
+    expect(openingEnds(plan, door)).toEqual([
+      { x: 1600, y: 0 },
+      { x: 2400, y: 0 },
+    ])
 
     const moved: Plan = { ...plan, points: plan.points.map((p) => ({ ...p, y: p.y + 1000 })) }
-    expect(openingEnds(moved, door)).toEqual([{ x: 1600, y: 1000 }, { x: 2400, y: 1000 }])
+    expect(openingEnds(moved, door)).toEqual([
+      { x: 1600, y: 1000 },
+      { x: 2400, y: 1000 },
+    ])
   })
 
   it('no puede ser más ancha que su segmento', () => {
@@ -93,7 +113,14 @@ describe('puertas y ventanas', () => {
   })
 
   it('en un segmento corto el ancho inicial se recorta al largo del segmento', () => {
-    const short = addPolyline(createEmptyPlan(), [{ x: 0, y: 0 }, { x: 500, y: 0 }], false)
+    const short = addPolyline(
+      createEmptyPlan(),
+      [
+        { x: 0, y: 0 },
+        { x: 500, y: 0 },
+      ],
+      false,
+    )
     expect(ok(addOpening(short, 'door', { x: 250, y: 0 }, 50)).openings[0].width).toBe(500)
   })
 })
@@ -114,8 +141,19 @@ describe('texto', () => {
 
 describe('borrar elemento', () => {
   it('borrar un segmento borra sus puertas, sus puntos sueltos y pasa la escala al siguiente medido', () => {
-    let plan = addPolyline(createEmptyPlan(), [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 200 }], false)
-    for (const [id, mm] of [['s1', 4000], ['s2', 2000]] as const) {
+    let plan = addPolyline(
+      createEmptyPlan(),
+      [
+        { x: 0, y: 0 },
+        { x: 400, y: 0 },
+        { x: 400, y: 200 },
+      ],
+      false,
+    )
+    for (const [id, mm] of [
+      ['s1', 4000],
+      ['s2', 2000],
+    ] as const) {
       const r = applyMeasure(plan, id, mm)
       if (!r.ok) throw new Error('medida rechazada')
       plan = r.plan
