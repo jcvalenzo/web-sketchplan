@@ -1,0 +1,17 @@
+body { margin: 0; font-family: system-ui, sans-serif; }
+.app { display: flex; flex-direction: column; height: 100vh; padding: 0 1rem 1rem; box-sizing: border-box; gap: 0.5rem; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.toolbar h1 { font-size: 1.2rem; margin: 0.5rem 1rem 0.5rem 0; }
+button, input, select { font: inherit; padding: 0.3rem 0.6rem; }
+.measure { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.measure input { width: 7rem; }
+.error { color: #b00020; }
+.notice { margin: 0; padding: 0.4rem 0.6rem; background: #e8f4ea; border-radius: 4px; }
+.notice.warn { background: #fdecea; color: #8a1c13; }
+.canvas { flex: 1; min-height: 0; width: 100%; border: 1px solid #ccc; background: #fff; touch-action: none; user-select: none; }
+.seg { stroke: #222; stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.seg.selected { stroke: #1565c0; stroke-width: 4px; }
+.seg.conflict { stroke: #d32f2f; stroke-width: 4px; }
+.hit { stroke: transparent; stroke-width: 18px; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
+.stroke { fill: none; stroke: #888; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.label { text-anchor: middle; fill: #1565c0; stroke: #fff; stroke-width: 4px; paint-order: stroke; vector-effect: non-scaling-stroke; pointer-events: none; }
