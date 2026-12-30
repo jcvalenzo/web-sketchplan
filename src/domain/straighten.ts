@@ -11,7 +11,7 @@
 // Las coordenadas están en unidades del lienzo: las medidas (mm) se pasan a
 // unidades con la escala del plano.
 import type { Plan, Vec } from './plan'
-import { isValidMeasure } from './plan'
+import { dropChangedUnlocked, isLocked } from './plan'
 import { EPSILON, STRAIGHTEN_RESIDUAL, STRAIGHTEN_ROUNDING, STRAIGHTEN_TOLERANCE_DEG } from './tolerances'
 
 const H = Math.SQRT1_2
@@ -78,7 +78,8 @@ export function straighten(plan: Plan): StraightenResult {
         rhs: 0,
       },
     ]
-    if (isValidMeasure(s.measure)) {
+    // Solo las medidas bloqueadas fijan el largo; las desbloqueadas se quitan si su largo cambia (ver abajo).
+    if (isLocked(s) && s.measure !== undefined) {
       const sign = v.x * d.x + v.y * d.y >= 0 ? 1 : -1
       const L = (s.measure / mmPerUnit) * sign
       constraints.push({
@@ -110,13 +111,11 @@ export function straighten(plan: Plan): StraightenResult {
   const solution = solve(constraints, x0)
   if (!solution) return { ok: false, conflicts: findConflicts(constraints, x0) }
 
-  return {
-    ok: true,
-    plan: {
-      ...plan,
-      points: plan.points.map((p, k) => ({ ...p, x: round(solution[2 * k]), y: round(solution[2 * k + 1]) })),
-    },
+  const next = {
+    ...plan,
+    points: plan.points.map((p, k) => ({ ...p, x: round(solution[2 * k]), y: round(solution[2 * k + 1]) })),
   }
+  return { ok: true, plan: dropChangedUnlocked(plan, next) }
 }
 
 function round(v: number): number {

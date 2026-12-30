@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { setCircleMeasure, setOpeningWidth, setText } from '../domain/figures'
 import type { EditResult } from '../domain/figures'
 import type { Plan } from '../domain/plan'
@@ -19,6 +20,8 @@ interface PropertiesPanelProps {
   onSegmentMeasure: (segmentId: string, mm: number | undefined) => void
   /** Resultado de editar un círculo, una puerta o ventana, o un texto. */
   onEdit: (result: EditResult) => void
+  /** Barra de acciones rápidas del segmento elegido, si hay. */
+  actions?: ReactNode
 }
 
 /** Panel de propiedades: el formulario del elemento elegido, el resumen de la selección múltiple y los mensajes. */
@@ -38,6 +41,7 @@ export function PropertiesPanel(props: PropertiesPanelProps) {
       <h2 id="props-title" className="panel-title">
         Propiedades
       </h2>
+      {props.actions}
       {groupPoints > 1 && (
         <p className="hint">
           {groupPoints} vértices y {groupSegments} {groupSegments === 1 ? 'línea seleccionada' : 'líneas seleccionadas'}. Arrastra

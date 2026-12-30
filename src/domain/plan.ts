@@ -3,9 +3,10 @@
 // La escala (mm por unidad) convierte una cosa en la otra.
 import { segmentLength as shapeLength } from './geometry/segment'
 import type { SegmentShape } from './geometry/segment'
+import { MEASURE_ROUNDING_MM } from './tolerances'
 
-/** Versión del formato del plano, para migraciones futuras. */
-export const PLAN_VERSION = 3
+/** Versión del formato del plano, para migraciones futuras. v4 agrega `unlocked` en los segmentos. */
+export const PLAN_VERSION = 4
 
 /** Medida máxima aceptada: 100 m. */
 export const MAX_MEASURE_MM = 100_000
@@ -27,6 +28,11 @@ export interface Segment {
   end: string
   /** Largo medido por el usuario, en mm. Opcional. */
   measure?: number
+  /**
+   * Medida desbloqueada: no frena las ediciones, y si una edición cambia el largo del segmento, la medida se quita.
+   * Ausente = bloqueada (así quedan las medidas de versiones anteriores). Solo tiene sentido con `measure`.
+   */
+  unlocked?: true
 }
 
 /** Escala del plano: sale de la medida del segmento `segmentId`. */
@@ -119,7 +125,7 @@ export function addPolyline(plan: Plan, vertices: Vec[], closed: boolean): Plan 
   return { ...plan, points: [...plan.points, ...points], segments: [...plan.segments, ...segments] }
 }
 
-/** Asigna (o quita, con undefined) la medida de un segmento. Valores inválidos no cambian el plano. */
+/** Asigna (o quita, con undefined) la medida de un segmento; una medida nueva queda bloqueada. Valores inválidos no cambian el plano. */
 export function setMeasure(plan: Plan, segmentId: string, mm: number | undefined): Plan {
   if (mm !== undefined && !isValidMeasure(mm)) return plan
   if (!plan.segments.some((s) => s.id === segmentId)) return plan
@@ -127,8 +133,35 @@ export function setMeasure(plan: Plan, segmentId: string, mm: number | undefined
     ...plan,
     segments: plan.segments.map((s) => {
       if (s.id !== segmentId) return s
-      const { measure: _old, ...rest } = s
+      const { measure: _old, unlocked: _unlocked, ...rest } = s
       return mm === undefined ? rest : { ...rest, measure: mm }
+    }),
+  }
+}
+
+/** Medida que frena las ediciones: válida y no desbloqueada. */
+export function isLocked(s: Segment): boolean {
+  return isValidMeasure(s.measure) && !s.unlocked
+}
+
+/**
+ * Después de una edición: quita la medida de los segmentos desbloqueados cuyo largo cambió (más que el redondeo
+ * de las medidas). La escala no cambia, aunque saliera de uno de ellos.
+ */
+export function dropChangedUnlocked(before: Plan, after: Plan): Plan {
+  const k = before.scale?.mmPerUnit ?? 1
+  const changed = (id: string) => {
+    const lb = segmentLength(before, id)
+    const la = segmentLength(after, id)
+    return lb === undefined || la === undefined || Math.abs(la - lb) * k > MEASURE_ROUNDING_MM
+  }
+  if (!after.segments.some((s) => s.unlocked && changed(s.id))) return after
+  return {
+    ...after,
+    segments: after.segments.map((s) => {
+      if (!s.unlocked || !changed(s.id)) return s
+      const { measure: _m, unlocked: _u, ...rest } = s
+      return rest
     }),
   }
 }

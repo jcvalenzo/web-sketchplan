@@ -1,6 +1,6 @@
 // Selección por rectángulo y movimiento de vértices. TypeScript puro: sin React ni DOM.
 import { distance } from './geometry/segment'
-import { isValidMeasure, segmentLength } from './plan'
+import { dropChangedUnlocked, isLocked, segmentLength } from './plan'
 import type { Plan, Vec } from './plan'
 import { straighten } from './straighten'
 import { LENGTH_EPSILON } from './tolerances'
@@ -90,7 +90,8 @@ export function movePoints(plan: Plan, pointIds: readonly string[], delta: Vec):
 
   let next = moved
   const ref = plan.scale && plan.segments.find((s) => s.id === plan.scale?.segmentId)
-  if (ref && stretched.includes(ref) && isValidMeasure(ref.measure)) {
+  // Con la medida de referencia desbloqueada, la escala se mantiene y esa medida se quita (abajo).
+  if (ref && stretched.includes(ref) && isLocked(ref) && ref.measure !== undefined) {
     const length = segmentLength(moved, ref.id)
     if (length === undefined || length < MIN_LENGTH) return { ok: false, conflicts: [ref.id] }
     next = { ...moved, scale: { segmentId: ref.id, mmPerUnit: ref.measure / length } }
@@ -99,5 +100,5 @@ export function movePoints(plan: Plan, pointIds: readonly string[], delta: Vec):
   // Solo se rechaza si el movimiento crea el conflicto (si el plano ya lo tenía, no se bloquea todo).
   const after = straighten(next)
   if (!after.ok && straighten(plan).ok) return { ok: false, conflicts: after.conflicts }
-  return { ok: true, plan: next }
+  return { ok: true, plan: dropChangedUnlocked(plan, next) }
 }

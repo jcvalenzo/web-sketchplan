@@ -1,7 +1,7 @@
 /*
  * Tema de SketchPlan: todos los colores, grosores y espaciados en un solo lugar.
- * Hoy solo hay tema oscuro. Para un tema claro, basta redefinir estas variables
- * (por ejemplo bajo :root[data-theme='light']); styles.css no usa colores sueltos.
+ * Oscuro por defecto; el claro redefine solo los colores bajo :root[data-theme='light'] (abajo).
+ * styles.css no usa colores sueltos.
  */
 :root {
   color-scheme: dark;
@@ -43,6 +43,8 @@
   --color-preview: #8fa3c7;
   --color-door: #d1a173;
   --color-window: #4fc3f7;
+  /* Muros de la vista 3D (la luz los sombrea: conviene un tono medio-claro) */
+  --color-wall-3d: #e6eaf2;
 
   /* Grosores (px en pantalla, sin importar el zoom) */
   --line-width: 2px;
@@ -63,4 +65,48 @@
   --touch-size: 44px;
   --tools-width: 13rem;
   --icon-size: 18px;
+}
+
+/*
+ * Tema claro. Mismos roles que el oscuro; el ámbar de selección es más oscuro para que se vea sobre fondo
+ * blanco (contraste de al menos 3:1 para líneas y 4,5:1 para textos).
+ */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  /* Interfaz */
+  --color-bg: #f2f4f8;
+  --color-surface: #ffffff;
+  --color-surface-raised: #e9edf4;
+  --color-border: #c5cddc;
+  --color-text: #121b30;
+  --color-muted: #4f5d7a;
+  --color-primary: #2457c5;
+  --color-primary-text: #fff;
+  --color-accent: #c77700;
+  --color-accent-text: #1a1203;
+  --color-focus: #1f5fd1;
+  --color-danger: #c62828;
+  --color-info-bg: #e3ecfb;
+  --color-danger-bg: #fde7e9;
+  --color-backdrop: rgba(18, 27, 48, 0.45);
+  --color-shadow: rgba(15, 23, 42, 0.18);
+  --color-tooltip-bg: #121b30;
+  --color-tooltip-text: #fff;
+
+  /* Lienzo */
+  --color-canvas: #fbfcfe;
+  --color-grid-minor: #e7ebf2;
+  --color-grid-major: #cdd5e3;
+  --color-line: #121b30;
+  --color-selection-fill: rgba(199, 119, 0, 0.1);
+  --color-label-bg: #2457c5;
+  --color-label-text: #fff;
+  --color-label-approx-bg: #eef1f7;
+  --color-label-approx-border: #9aa7c0;
+  --color-approx: #4f5d7a;
+  --color-preview: #6b7fa6;
+  --color-door: #9a5b1e;
+  --color-window: #0277bd;
+  --color-wall-3d: #b9c3d6;
 }

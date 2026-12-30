@@ -42,16 +42,18 @@ interface MeasureLabelProps {
   a: Vec
   b: Vec
   unitsPerPx: number
+  /** Muro que se está midiendo (modo Medir): etiqueta destacada. */
+  current?: boolean
   onPointerDown?: (e: PointerEvent) => void
 }
 
 /** Etiqueta de medida: caja redondeada con el texto, siempre horizontal y del mismo tamaño en pantalla. */
-export function MeasureLabel({ text, approx, a, b, unitsPerPx, onPointerDown }: MeasureLabelProps) {
+export function MeasureLabel({ text, approx, a, b, unitsPerPx, current = false, onPointerDown }: MeasureLabelProps) {
   const px = labelSize(text, FONT_PX)
   if (!px) return null
   const size = { w: px.w * unitsPerPx, h: px.h * unitsPerPx }
   const c = labelCenter(a, b, size, LABEL_GAP_PX * unitsPerPx)
-  const className = `measure-label${approx ? ' approx' : ''}${onPointerDown ? ' clickable' : ''}`
+  const className = `measure-label${approx ? ' approx' : ''}${current ? ' current' : ''}${onPointerDown ? ' clickable' : ''}`
   return (
     <g className={className} onPointerDown={onPointerDown}>
       <rect x={c.x - size.w / 2} y={c.y - size.h / 2} width={size.w} height={size.h} rx={LABEL_RADIUS_PX * unitsPerPx} />

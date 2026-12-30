@@ -30,6 +30,9 @@ const MIGRATIONS: Record<number, (data: Data) => Data> = {
     const scale = scaleFromV1(data)
     return scale ? { ...migrated, scale } : migrated
   },
+  // v4 agrega `unlocked` (medida desbloqueada). Sin ese campo la medida está bloqueada, que es como funcionaban
+  // todas las medidas en v3: solo cambia el número de versión.
+  3: (data) => ({ ...data, version: 4 }),
 }
 
 function scaleFromV1(data: Data): Scale | undefined {
@@ -132,7 +135,11 @@ function validatePlan(data: Data): Plan {
       fail(`${what} usa un punto que no existe.`)
     }
     if (start === end) fail(`${what} empieza y termina en el mismo punto.`)
-    return { id: segmentId, start, end, ...optionalMeasure(r.measure, what) }
+    const measure = optionalMeasure(r.measure, what)
+    if (r.unlocked !== undefined && (r.unlocked !== true || measure.measure === undefined)) {
+      fail(`${what} tiene un desbloqueo no válido.`)
+    }
+    return { id: segmentId, start, end, ...measure, ...(r.unlocked === true ? { unlocked: true as const } : {}) }
   })
   const segmentIds = new Set(segments.map((s) => s.id))
 

@@ -1,7 +1,25 @@
+import { ToggleGroup } from '@ark-ui/react/toggle-group'
 import { useRef } from 'react'
-import { Download, FileDown, FolderOpen, Grid3x3, Magnet, Redo2, Save, Trash2, Undo2, WandSparkles } from 'lucide-react'
+import {
+  Download,
+  FileDown,
+  FolderOpen,
+  Grid3x3,
+  Magnet,
+  Moon,
+  PenTool,
+  Redo2,
+  Save,
+  Sun,
+  Trash2,
+  Undo2,
+  WandSparkles,
+} from 'lucide-react'
 import { APP_NAME } from '../appName'
+import { ALL_MODES, MODE_INFO } from '../domain/modes'
+import type { Mode } from '../domain/modes'
 import type { Preferences } from '../domain/preferences'
+import type { Theme } from '../domain/theme'
 import type { DisplayUnit } from '../domain/units'
 import { BarSwitch, IconButton, OptionSelect } from './controls'
 import type { Option } from './controls'
@@ -25,6 +43,12 @@ interface TopBarProps {
   canExport: boolean
   unit: DisplayUnit
   prefs: Preferences
+  mode: Mode
+  onModeChange: (mode: Mode) => void
+  penOnly: boolean
+  onPenOnlyChange: (on: boolean) => void
+  theme: Theme
+  onToggleTheme: () => void
   onUndo: () => void
   onRedo: () => void
   onStraighten: () => void
@@ -50,6 +74,34 @@ export function TopBar(props: TopBarProps) {
           {DRAWING_NAME}
         </span>
       </div>
+      {/* Modo de trabajo: el activo queda marcado (aria-checked) y resaltado con borde, no solo con color. */}
+      <ToggleGroup.Root
+        className="modes"
+        aria-label="Modo de trabajo"
+        deselectable={false}
+        value={[props.mode]}
+        onValueChange={(d) => {
+          const next = ALL_MODES.find((m) => m === d.value[0])
+          if (next) props.onModeChange(next)
+        }}
+      >
+        {ALL_MODES.map((id) => {
+          const { label, key, available } = MODE_INFO[id]
+          return (
+            <ToggleGroup.Item
+              key={id}
+              value={id}
+              className="mode"
+              disabled={!available}
+              aria-keyshortcuts={available ? key : undefined}
+              title={available ? `${label} (${key})` : `${label} (próximamente)`}
+            >
+              {label}
+              {available ? <kbd>{key}</kbd> : <span className="soon">próximamente</span>}
+            </ToggleGroup.Item>
+          )
+        })}
+      </ToggleGroup.Root>
       <div className="topbar-group">
         <IconButton icon={Undo2} label="Deshacer" onClick={props.onUndo} disabled={!props.canUndo} />
         <IconButton icon={Redo2} label="Rehacer" onClick={props.onRedo} disabled={!props.canRedo} />
@@ -70,6 +122,13 @@ export function TopBar(props: TopBarProps) {
           shortcut={SNAP_KEY}
           checked={prefs.snap}
           onChange={(v) => onPrefChange('snap', v)}
+        />
+        <BarSwitch icon={PenTool} label="Solo lápiz para dibujar" checked={props.penOnly} onChange={props.onPenOnlyChange} />
+        {/* El botón dice a qué tema cambia; el ícono muestra el tema de destino. */}
+        <IconButton
+          icon={props.theme === 'dark' ? Sun : Moon}
+          label={props.theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+          onClick={props.onToggleTheme}
         />
         <IconButton
           icon={Download}

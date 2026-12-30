@@ -1,12 +1,15 @@
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { addCircle, addOpening, addRectangle, addText, distance, removeElement } from '../domain/figures'
 import type { EditResult } from '../domain/figures'
 import { createHistory, push, redo, undo } from '../domain/history'
-import { addPolyline, clearPlan, createEmptyPlan, isEmptyPlan } from '../domain/plan'
+import { addPolyline, clearPlan, createEmptyPlan, isEmptyPlan, isLocked } from '../domain/plan'
 import type { Plan, Vec } from '../domain/plan'
 import { applyMeasure } from '../domain/scale'
 import { EMPTY_SELECTION, movePoints, selectInRect } from '../domain/selection'
 import { classifyGesture } from '../domain/gesture'
+import { makeAxis, setMeasureLock, splitSegment } from '../domain/segmentActions'
+import type { ActionResult, QuickAction } from '../domain/segmentActions'
+import { measureProgress, modeAllows, nextToMeasure, previousInWalk, saveAndNext } from '../domain/measureWalk'
 import { simplifyStroke } from '../domain/simplify'
 import { CLOSE_PX, OPENING_HIT_PX, SIMPLIFY_PX } from '../domain/tolerances'
 import { straighten } from '../domain/straighten'
@@ -19,14 +22,37 @@ import { safeFileName } from '../domain/export/fileName'
 import { checkProjectFile, parseProject, serializeProject } from '../domain/project'
 import { ConfirmModal } from './ConfirmModal'
 import { ExportDialog } from './ExportDialog'
+import { MeasureWalkPanel } from './MeasureWalkPanel'
 import { PropertiesPanel } from './PropertiesPanel'
+import { QuickActionsBar } from './QuickActionsBar'
 import { ToolPanel } from './ToolPanel'
 import { TopBar } from './TopBar'
 import { usePreferences } from './usePreferences'
 import { useShortcuts } from './useShortcuts'
 import { useAutosave } from './useAutosave'
-import { clearDraft, loadDraft } from './storage'
+import {
+  clearDraft,
+  loadDraft,
+  loadMode,
+  loadPenOnly,
+  loadTheme,
+  loadWallSettings,
+  saveMode,
+  savePenOnly,
+  saveTheme,
+  saveWallSettings,
+} from './storage'
+import { Walls3DPanel } from './Walls3DPanel'
+import type { WallSettings } from '../domain/walls3d'
+import { initialTheme } from '../domain/theme'
+import type { Theme } from '../domain/theme'
 import { downloadBlob } from './export/download'
+
+/** Vista 3D con three.js: se descarga solo al entrar al modo 3D. */
+const View3D = lazy(() => import('./View3D'))
+
+const PEN_NOTICE =
+  'Se detectó un lápiz: «Solo lápiz para dibujar» quedó activado. Con el dedo solo mueves la vista; puedes desactivarlo arriba.'
 
 interface AppProps {
   /** Plano inicial; por defecto vacío. */
@@ -47,16 +73,54 @@ export function App({ initialPlan }: AppProps) {
   const [unit, setUnit] = useState<DisplayUnit>('auto')
   const [confirmingClear, setConfirmingClear] = useState(false)
   const [exporting, setExporting] = useState(false)
+  /** Segmento con medida que se va a dividir: se pide confirmación porque la medida se quita. */
+  const [confirmingSplit, setConfirmingSplit] = useState<string | null>(null)
   /** Plano guardado en el navegador que se ofrece recuperar al abrir (no si se pasa un plano inicial). */
   const [draft, setDraft] = useState<Plan | null>(() => (initialPlan ? null : loadDraft()))
   const [tool, setTool] = useState<Tool>('freehand')
+  const [mode, setMode] = useState(loadMode)
+  // Sin elección guardada se sigue al sistema; solo se guarda cuando se elige con el botón.
+  const [theme, setThemeState] = useState<Theme>(() =>
+    initialTheme(loadTheme(), window.matchMedia?.('(prefers-color-scheme: light)').matches ?? false),
+  )
+  // Antes de pintar, para que no se vea un instante el otro tema. La barra del sistema (app instalada) usa el fondo.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim()
+    if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg)
+  }, [theme])
+  const [wallSettings, setWallSettingsState] = useState(loadWallSettings)
+  /** "Solo lápiz para dibujar"; null = nunca se decidió (se activa sola al detectar un lápiz por primera vez). */
+  const [penOnly, setPenOnlyState] = useState(loadPenOnly)
+  /** Aviso de que "Solo lápiz" se activó solo: queda hasta el siguiente toque del lápiz (el primer trazo borraría un mensaje común). */
+  const [penNotice, setPenNotice] = useState(false)
+  useEffect(() => saveMode(mode), [mode])
   /** Cada vez que se pide editar una medida desde el lienzo, el panel se vuelve a montar con el foco en el campo. */
   const [measureEdit, setMeasureEdit] = useState(0)
   const { prefs, setPref, togglePref } = usePreferences()
 
   const plan = history.present
+  const measuring = mode === 'measure'
+  const viewing3d = mode === '3d'
+  // En Medir, el muro que se mide: el segmento elegido o, si no hay, el primero sin medida del recorrido.
+  const walkId = measuring ? (plan.segments.some((s) => s.id === selectedId) ? selectedId : nextToMeasure(plan, null)) : null
   const toggleSnap = useCallback(() => togglePref('snap'), [togglePref])
-  useShortcuts(!confirmingClear && !exporting && !draft, { onTool: setTool, onToggleSnap: toggleSnap })
+  // En Medir no hay herramientas: sus atajos no hacen nada.
+  const chooseTool = useCallback((t: Tool) => mode === 'draw' && setTool(t), [mode])
+  // El atajo llama siempre a la versión actual de handleAction (que usa el plano y la selección de este render).
+  const actionRef = useRef<(action: QuickAction) => boolean>(() => false)
+  useEffect(() => {
+    actionRef.current = handleAction
+  })
+  const onAction = useCallback((action: QuickAction) => actionRef.current(action), [])
+  useShortcuts(!confirmingClear && !exporting && !draft && !confirmingSplit, {
+    onTool: chooseTool,
+    onToggleSnap: toggleSnap,
+    onMode: setMode,
+    onAction,
+  })
+  /** Segmento elegido en Dibujar: muestra la barra de acciones rápidas. */
+  const actionSegment = mode !== 'draw' ? undefined : plan.segments.find((s) => s.id === selectedId)
   // Mientras se pregunta si recuperar, no se guarda: el plano vacío borraría la copia.
   useAutosave(plan, !draft, (problem) =>
     setMessage(
@@ -66,6 +130,30 @@ export function App({ initialPlan }: AppProps) {
       true,
     ),
   )
+
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setThemeState(next)
+    saveTheme(next)
+  }
+
+  function setWallSettings(settings: WallSettings) {
+    setWallSettingsState(settings)
+    saveWallSettings(settings)
+  }
+
+  function setPenOnly(on: boolean) {
+    setPenOnlyState(on)
+    savePenOnly(on)
+    setPenNotice(false)
+  }
+
+  /** Cada vez que se apoya un lápiz. La primera vez (sin preferencia guardada) activa "Solo lápiz" y lo avisa. */
+  function handlePenDetected() {
+    if (penOnly !== null) return setPenNotice(false)
+    setPenOnly(true)
+    setPenNotice(true)
+  }
 
   function setMessage(text: string | null, error = false) {
     setMessageState(text === null ? null : { text, error })
@@ -97,6 +185,7 @@ export function App({ initialPlan }: AppProps) {
   }
 
   function handleGesture(points: Vec[], unitsPerPx: number, raw: Vec[]) {
+    if (!modeAllows(mode, 'draw')) return
     const first = points[0]
     const last = points[points.length - 1]
     const isTap = classifyGesture(first, last, unitsPerPx) === 'tap'
@@ -144,6 +233,7 @@ export function App({ initialPlan }: AppProps) {
   }
 
   function handleMove(pointIds: string[], delta: Vec) {
+    if (!modeAllows(mode, 'move')) return
     const result = movePoints(plan, pointIds, delta)
     if (!result.ok) {
       return fail('Ese movimiento no calza con las medidas (marcadas en rojo). El plano no se modificó.', result.conflicts)
@@ -159,7 +249,10 @@ export function App({ initialPlan }: AppProps) {
   function handlePick(id: string) {
     setMeasureEdit(0)
     setGroup(EMPTY_SELECTION)
-    if (tool === 'erase') {
+    if (measuring) {
+      // En Medir solo se eligen muros.
+      if (plan.segments.some((s) => s.id === id)) setSelectedId(id)
+    } else if (tool === 'erase' && modeAllows(mode, 'erase')) {
       commit(removeElement(plan, id))
       if (id === selectedId) setSelectedId(null)
     } else {
@@ -183,6 +276,59 @@ export function App({ initialPlan }: AppProps) {
       return fail('Esa medida no calza con otras (marcadas en rojo). El plano no se modificó.', result.conflicts)
     }
     fail('Medida no válida para este segmento.')
+  }
+
+  /** Medir: guarda la medida del muro actual y pasa al siguiente sin medida. Si no calza, no avanza. */
+  function handleWalkSave(mm: number) {
+    if (!walkId) return
+    const result = saveAndNext(plan, walkId, mm)
+    if (!result.ok) {
+      if (result.reason === 'conflict') {
+        return fail('Esa medida no calza con otras (marcadas en rojo). El plano no se modificó.', result.conflicts)
+      }
+      return fail('Medida no válida para este segmento.')
+    }
+    commit(result.plan)
+    setSelectedId(result.next)
+  }
+
+  /** Medir: "Saltar" y "Anterior" solo cambian el muro elegido; el plano no cambia. */
+  function walkTo(id: string | null) {
+    setConflicts([])
+    setMessage(null)
+    setSelectedId(id)
+  }
+
+  /** Resultado de una acción rápida: una entrada de deshacer, o el aviso con los segmentos en conflicto. */
+  function applyAction(result: ActionResult) {
+    if (!result.ok) return fail(result.error, result.conflicts)
+    if (result.plan === plan) return setMessage('Sin cambios: el segmento ya estaba así.')
+    commit(result.plan)
+  }
+
+  /** Acción rápida sobre el segmento elegido (botón o atajo). Devuelve false si no había a qué aplicarla. */
+  function handleAction(action: QuickAction): boolean {
+    const seg = actionSegment
+    if (!seg || !modeAllows(mode, 'move')) return false
+    switch (action) {
+      case 'horizontal':
+      case 'vertical':
+        applyAction(makeAxis(plan, seg.id, action))
+        return true
+      case 'split':
+        if (seg.measure !== undefined) setConfirmingSplit(seg.id)
+        else applyAction(splitSegment(plan, seg.id))
+        return true
+      case 'lock':
+        applyAction(setMeasureLock(plan, seg.id, !isLocked(seg)))
+        return true
+      case 'delete':
+        commit(removeElement(plan, seg.id))
+        setSelectedId(null)
+        return true
+      case 'curve':
+        return false
+    }
   }
 
   function handleClear() {
@@ -233,15 +379,21 @@ export function App({ initialPlan }: AppProps) {
   }
 
   return (
-    <div className="app">
+    <div className={mode === 'draw' ? 'app' : 'app measuring'}>
       <TopBar
         canUndo={history.past.length > 0}
         canRedo={history.future.length > 0}
-        canStraighten={plan.segments.length > 0}
-        canClear={!isEmptyPlan(plan)}
+        canStraighten={mode === 'draw' && plan.segments.length > 0}
+        canClear={mode === 'draw' && !isEmptyPlan(plan)}
         canExport={canExport(plan)}
         unit={unit}
         prefs={prefs}
+        mode={mode}
+        onModeChange={setMode}
+        penOnly={penOnly === true}
+        onPenOnlyChange={setPenOnly}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onUndo={() => step(undo)}
         onRedo={() => step(redo)}
         onStraighten={handleStraighten}
@@ -253,36 +405,78 @@ export function App({ initialPlan }: AppProps) {
         onPrefChange={setPref}
       />
       <p className="help-line" aria-live="polite">
-        <strong>{TOOL_INFO[tool].label}:</strong> {TOOL_INFO[tool].help}
+        {viewing3d ? (
+          <>
+            <strong>3D:</strong> vista de los muros extruidos, solo para mirar. Para editar, vuelve a Dibujar.
+          </>
+        ) : measuring ? (
+          <>
+            <strong>Medir:</strong> escribe la medida del muro resaltado o toca otro muro. En este modo el plano no se puede
+            mover, dibujar ni borrar.
+          </>
+        ) : (
+          <>
+            <strong>{TOOL_INFO[tool].label}:</strong> {TOOL_INFO[tool].help}
+          </>
+        )}
       </p>
       <main className="canvas-area">
-        <Canvas
-          plan={plan}
+        {viewing3d ? (
+          <Suspense fallback={<p className="view3d-message">Cargando la vista 3D…</p>}>
+            <View3D plan={plan} settings={wallSettings} theme={theme} />
+          </Suspense>
+        ) : (
+          <Canvas
+            plan={plan}
+            unit={unit}
+            tool={measuring ? 'select' : tool}
+            readOnly={measuring}
+            selectedId={measuring ? walkId : selectedId}
+            group={measuring ? EMPTY_SELECTION : group}
+            conflictIds={conflicts}
+            showGrid={prefs.showGrid}
+            snap={prefs.snap}
+            onGesture={handleGesture}
+            onPick={handlePick}
+            onEditMeasure={handleEditMeasure}
+            onMove={handleMove}
+            penOnly={penOnly === true}
+            onPenDetected={handlePenDetected}
+          />
+        )}
+      </main>
+      {viewing3d ? (
+        <Walls3DPanel settings={wallSettings} onChange={setWallSettings} />
+      ) : measuring ? (
+        <MeasureWalkPanel
+          segmentId={walkId}
+          current={plan.segments.find((s) => s.id === walkId)?.measure}
+          progress={measureProgress(plan)}
           unit={unit}
-          tool={tool}
+          message={message?.text ?? (penNotice ? PEN_NOTICE : null)}
+          isError={conflicts.length > 0 || !!message?.error}
+          canExport={canExport(plan)}
+          onSave={handleWalkSave}
+          onSkip={() => walkTo(nextToMeasure(plan, walkId))}
+          onPrevious={() => walkTo(previousInWalk(plan, walkId))}
+          onDraw={() => setMode('draw')}
+          onExport={() => setExporting(true)}
+        />
+      ) : (
+        <PropertiesPanel
+          plan={plan}
           selectedId={selectedId}
           group={group}
-          conflictIds={conflicts}
-          showGrid={prefs.showGrid}
-          snap={prefs.snap}
-          onGesture={handleGesture}
-          onPick={handlePick}
-          onEditMeasure={handleEditMeasure}
-          onMove={handleMove}
+          unit={unit}
+          measureEdit={measureEdit}
+          message={message?.text ?? (penNotice ? PEN_NOTICE : null)}
+          isError={conflicts.length > 0 || !!message?.error}
+          onSegmentMeasure={handleMeasure}
+          onEdit={apply}
+          actions={actionSegment && <QuickActionsBar segment={actionSegment} onAction={handleAction} />}
         />
-      </main>
-      <PropertiesPanel
-        plan={plan}
-        selectedId={selectedId}
-        group={group}
-        unit={unit}
-        measureEdit={measureEdit}
-        message={message?.text ?? null}
-        isError={conflicts.length > 0 || !!message?.error}
-        onSegmentMeasure={handleMeasure}
-        onEdit={apply}
-      />
-      <ToolPanel active={tool} onChange={setTool} />
+      )}
+      {mode === 'draw' && <ToolPanel active={tool} onChange={setTool} />}
       {exporting && (
         <ExportDialog
           plan={plan}
@@ -304,6 +498,19 @@ export function App({ initialPlan }: AppProps) {
           tone="primary"
           onConfirm={handleRecover}
           onCancel={handleDiscardDraft}
+        />
+      )}
+      {confirmingSplit && (
+        <ConfirmModal
+          title="¿Dividir el segmento?"
+          message="Su medida se quitará, porque ya no vale para ninguna de las dos mitades. Podrás recuperarla con «Deshacer»."
+          confirmLabel="Dividir"
+          tone="primary"
+          onConfirm={() => {
+            applyAction(splitSegment(plan, confirmingSplit))
+            setConfirmingSplit(null)
+          }}
+          onCancel={() => setConfirmingSplit(null)}
         />
       )}
       {confirmingClear && (

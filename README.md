@@ -7,6 +7,10 @@ interruptores, panel de herramientas, lista de unidades y tooltips) son de [Ark 
 licencia ISC). Todo el aspecto sale de `theme.css` y `styles.css`. Para exportar se usan
 [jsPDF](https://github.com/parallax/jsPDF) y [svg2pdf.js](https://github.com/yWorks/svg2pdf.js) (PDF) y
 [@tarikjabiri/dxf](https://github.com/dxfjs/writer) (DXF), todas con licencia MIT y cargadas solo al exportar.
+La vista 3D usa [three.js](https://threejs.org/) (licencia MIT; tipos de `@types/three`, MIT, solo para
+compilar), cargado con `import()` solo al entrar al modo 3D. La app instalable y sin conexión usa [vite-plugin-pwa](https://vite-pwa-org.netlify.app/) (licencia MIT, solo al
+compilar), que genera el service worker con Workbox (MIT); en el navegador solo se carga `workbox-window`, en un
+archivo aparte.
 
 ## Instalar
 
@@ -24,6 +28,24 @@ npm run dev      # abre http://localhost:3000
 npm run build    # revisa tipos y genera dist/
 ```
 
+## Instalar en la tablet y usar sin conexión
+
+- La versión publicada (`npm run build`, o `npm run preview` para probarla en local) se puede **instalar**
+  desde el navegador: en Chrome/Edge, "Instalar app"; en Safari de iPad, Compartir → "Agregar a inicio". Se
+  abre como una app aparte (modo `standalone`), en horizontal o vertical. El manifiesto está en
+  `src/pwaManifest.ts` y los íconos en `public/icons/`.
+- Tras la primera visita, el service worker guarda todos los archivos de la app (también los de exportar), así
+  que **se abre y se trabaja sin internet**: dibujar, medir, la copia automática (en el navegador), Guardar y
+  Abrir proyecto y exportar funcionan igual, porque ninguno usa la red.
+- Cuando se publica una versión nueva, aparece "Hay una versión nueva de la app" con **Recargar** y **Más
+  tarde**; la app no cambia sola en medio de un trabajo.
+- El service worker solo se registra en producción: `npm run dev` no lo usa.
+- **Nota para cuando haya backend**: hoy el service worker solo precachea los archivos de la app y no tiene
+  ninguna regla de caché en tiempo de ejecución, así que nunca guarda respuestas de red. Al agregar una API,
+  no agregues `runtimeCaching` para ella en `vite.config.js` sin pensarlo (datos viejos o de otro usuario
+  quedarían guardados), y deja sus rutas fuera de `navigateFallback` (ya está excluido `/api/` con
+  `navigateFallbackDenylist`; si la API usa otra ruta, agrégala ahí).
+
 ## Probar
 
 ```sh
@@ -34,6 +56,49 @@ npm run format:check  # solo revisa el formato, sin cambiar archivos
 ```
 
 ## Cómo se usa
+
+### Modos de trabajo
+
+Arriba al centro se elige el modo. El activo queda resaltado y con una barra inferior, y se recuerda al
+recargar la página.
+
+| Modo    | Atajo | Qué hace                                                       |
+| ------- | ----- | -------------------------------------------------------------- |
+| Dibujar | `1`   | Dibujar y editar el plano (todo lo que se describe más abajo). |
+| Medir   | `2`   | Recorrer los muros e ingresar sus medidas uno por uno.         |
+| 3D      | `3`   | Ver los muros del plano en 3D, solo para mirar.                |
+
+### Medir
+
+Para tomar medidas en obra sin deformar el plano por error: en este modo el plano **no se puede mover, dibujar
+ni borrar** (no hay panel de herramientas, y Enderezar y Limpiar todo quedan desactivados). Solo se elige un
+muro, se mide y se mira; Deshacer sigue funcionando.
+
+- Al entrar se resalta el primer muro sin medida (ámbar, más grueso y con la etiqueta destacada; "?" si
+  todavía no hay escala para estimar su largo).
+- Panel grande: campo numérico, unidad m/cm y los botones **Anterior**, **Saltar** y **Guardar y siguiente**.
+  `Enter` guarda y avanza. Arriba, el progreso ("5 de 8 medidas"). Tocar otro muro lo elige.
+- Guardar usa las mismas reglas que el panel de propiedades: una medida no válida o que contradice otras no se
+  guarda, los muros en conflicto se marcan en rojo y no se avanza.
+- Orden del recorrido (`walkOrder` en `src/domain/measureWalk.ts`): grupos de muros conectados por vértices
+  compartidos, en orden de creación. Un contorno cerrado (una habitación) se recorre en sentido horario
+  desde su muro más antiguo; los demás grupos, en cadena desde un extremo libre. "Saltar" va al siguiente sin
+  medida (volviendo al principio); "Anterior" va al muro anterior del recorrido, medido o no.
+- Al terminar aparece "Todas las medidas ingresadas", con botones para volver a Dibujar o exportar.
+
+### 3D
+
+Muestra los muros del plano extruidos, para visualizar (no se edita en 3D; tampoco hay panel de herramientas).
+
+- **Girar**: arrastrar. **Acercar**: rueda o pellizco. **Desplazar**: botón derecho o dos dedos.
+- Panel **Vista 3D**: espesor (10–1000 mm, por defecto 100) y altura (500–10 000 mm, por defecto 2400) de los
+  muros, validados al aplicar. Se recuerdan en el navegador; no viajan en el archivo de proyecto.
+- Cada tramo recto es una caja de largo L + espesor (se extiende la mitad del espesor en cada extremo, centrada en
+  la línea), así las esquinas a 90° quedan cerradas. Puertas: vano hasta 2,10 m con dintel encima. Ventanas: vano
+  entre 0,90 y 2,10 m. Los segmentos curvos (cuando existan) se aproximan con 16 tramos rectos. Sin escala se toma
+  1 mm por unidad del lienzo. Todo está en `src/domain/walls3d.ts`, con sus constantes.
+- Usa los colores del tema. Al salir del modo se liberan geometrías, materiales, el renderizador y el contexto
+  WebGL. Sin WebGL, se avisa en vez de fallar.
 
 ### Dibujar
 
@@ -110,6 +175,21 @@ Otros atajos:
 - **Ajustar a pantalla**: botón de la esquina inferior derecha del lienzo; muestra todo el dibujo.
 - Las líneas y textos mantienen su grosor y tamaño en pantalla con cualquier zoom.
 
+### Lápiz y pantallas táctiles
+
+- El lienzo distingue mouse, lápiz y dedo (Pointer Events). La decisión está en `decidePointer`
+  (`src/domain/pointerPolicy.ts`).
+- **Rechazo de palma**: mientras el lápiz está apoyado, y hasta 500 ms después de levantarlo
+  (`PALM_REJECTION_MS`), los toques con el dedo se ignoran. Si la palma se apoyó antes que el lápiz, lo que
+  empezó se cancela al apoyar el lápiz.
+- **Solo lápiz para dibujar** (interruptor de la barra superior): el dedo no dibuja ni elige; con un dedo
+  desplaza la vista y con dos hace zoom. Se activa solo la primera vez que se detecta un lápiz (con un aviso) y
+  se puede desactivar; la elección se recuerda en el navegador.
+- Sin lápiz apoyado, dos dedos siempre pellizcan para hacer zoom y desplazan la vista.
+- La pulsación larga no abre el menú contextual sobre el lienzo.
+- Todos los botones, interruptores y opciones de menú miden al menos 44 px. En tablets horizontales de menos de
+  ~1360 px la barra superior ocupa dos filas en vez de taparse.
+
 ### Cuadrícula
 
 - Interruptor **Mostrar cuadrícula** en la barra superior (activo por defecto; se recuerda entre visitas).
@@ -132,14 +212,36 @@ Otros atajos:
 - Formato automático: menos de 1 m se muestra en cm, desde 1 m en m (2 decimales como máximo).
   El selector "Unidad" de la barra superior fuerza cm o m en todo el plano. Todo se guarda en mm.
 - Las medidas que escribes se redondean al milímetro.
+- **Medidas bloqueadas**: toda medida nueva queda bloqueada, y una edición que cambiaría su largo (mover,
+  Enderezar, Hacer horizontal o vertical) se rechaza con los muros en conflicto marcados en rojo.
+  Con **Desbloquear medida** deja de frenar las ediciones; si una edición cambia el largo de ese muro, la
+  medida se quita y vuelve a mostrarse el estimado `≈` (la escala no cambia, aunque saliera de ese muro).
+
+### Acciones rápidas del segmento
+
+En modo Dibujar, al seleccionar un segmento aparece sobre el panel de propiedades una barra con botones
+táctiles. Cada acción es una sola entrada de deshacer.
+
+| Acción                        | Atajo                | Qué hace                                                                                                                                                 |
+| ----------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hacer horizontal / vertical   | `Shift+H`, `Shift+V` | Gira el segmento alrededor de su vértice inicial, conservando su largo. Si cambiaría una medida bloqueada de un segmento unido, no se aplica y se marca. |
+| Dividir                       | `Shift+D`            | Corta el segmento en su punto medio. Si tiene medida, pide confirmación y la quita. Puertas y ventanas pasan a la mitad donde está su centro.            |
+| Curvar                        | —                    | Todavía no existe: aparece desactivado ("próximamente").                                                                                                 |
+| Bloquear / Desbloquear medida | `Shift+B`            | Ver "Medidas bloqueadas" arriba. Desactivado si el segmento no tiene medida.                                                                             |
+| Eliminar                      | `Supr` o `Retroceso` | Borra el segmento (y sus puertas y ventanas).                                                                                                            |
 
 ### Barra superior y línea de ayuda
 
-- De izquierda a derecha: nombre del dibujo (por ahora siempre "Sin título"), Deshacer, Rehacer, Enderezar,
-  Unidad, Limpiar todo, los interruptores **Mostrar cuadrícula** y **Ajustar a cuadrícula**, **Guardar
+- De izquierda a derecha: nombre del dibujo (por ahora siempre "Sin título"), selector de modo, Deshacer, Rehacer, Enderezar,
+  Unidad, Limpiar todo, los interruptores **Mostrar cuadrícula**, **Ajustar a cuadrícula** y **Solo lápiz
+  para dibujar**, **Modo claro / Modo oscuro**, **Guardar
   proyecto**, **Abrir proyecto**, **Exportar** y **Guardar** (desactivado: "Próximamente", reservado para
   guardar en línea más adelante).
-- En pantallas más angostas los botones muestran solo el ícono; el nombre sigue disponible al pasar el
+- **Modo claro / oscuro**: el botón cambia el tema de toda la app (también la vista 3D). La primera vez se
+  usa el del sistema; lo que elijas se recuerda en el navegador. Los colores de cada tema están en `theme.css`
+  (`:root` y `:root[data-theme='light']`); las exportaciones siempre son en blanco y negro para imprimir.
+- La barra nunca se superpone: si algo no cabe, pasa a una segunda fila. Los textos de los botones solo se
+  muestran en pantallas de más de 2600 px; el nombre sigue disponible al pasar el
   puntero y para lectores de pantalla.
 - Bajo la barra, una línea de ayuda explica la herramienta activa. Los textos están en `TOOL_HELP`
   (`src/domain/tools.ts`).
@@ -212,10 +314,12 @@ Otros atajos:
 - `src/domain/project.ts`: archivo de proyecto (sobre, revisión de nombre, tipo y tamaño, lectura estricta) y
   constantes de la copia automática. En la UI, `storage.ts` la guarda y lee, y `useAutosave.ts` la programa.
 - `src/domain/planFormat.ts`: formato guardado del plano. Cada versión tiene un número y una migración
-  por cada salto (hoy la 1 pasa a la 3; la 2 no se publicó). Al cargar se migra y después se valida de forma
-  estricta; una versión mayor a la soportada se rechaza. `src/domain/__fixtures__/` tiene planos de
-  referencia (rectángulo de 4000 × 3000 mm, forma en L, rectángulo con puerta y ventana, y una copia del
-  formato v3 que se conserva cuando cambie el formato); sus pruebas verifican área, perímetro y medidas.
+  por cada salto (la 1 pasa a la 3, porque la 2 no se publicó; la 3 pasa a la 4, que agrega las medidas
+  desbloqueadas). Al cargar se migra y después se valida de forma estricta; una versión mayor a la soportada se
+  rechaza. `src/domain/__fixtures__/` tiene planos de referencia en la versión actual (rectángulo de
+  4000 × 3000 mm, forma en L, rectángulo con puerta y ventana, y `plan-v3.json`, que pese a su nombre es el plano
+  "versión actual" de la prueba de carga sin cambios) y `plan-v3-original.json`, la copia que se conserva del
+  formato v3 para probar su migración; sus pruebas verifican área, perímetro y medidas.
 - `src/domain/geometry/polygon.ts`: área y perímetro de un contorno cerrado (por ahora solo lo usan las pruebas).
 - `src/domain/geometry/segment.ts`: toda la geometría de un segmento (largo, punto en una posición, punto
   medio, caja, distancia y prueba de toque). El resto del código la usa en vez de calcular por su cuenta.
@@ -225,7 +329,7 @@ Otros atajos:
   dinámico y descarga el archivo; `ExportDialog.tsx` es el diálogo.
 - `src/domain/`: lógica pura sin React ni DOM, con sus pruebas: modelo en mm, escala, unidades, figuras,
   puertas y ventanas, textos, simplificación, enderezado, historial, vista (zoom), cuadrícula, ajuste,
-  etiquetas, selección y movimiento. `tools.ts` reúne todo lo que se sabe de cada herramienta (nombre, atajo,
+  etiquetas, selección y movimiento. `modes.ts` define los modos de trabajo y sus atajos; `measureWalk.ts`, el recorrido del modo Medir y qué permite cada modo; `segmentActions.ts`, las acciones rápidas del segmento; `pointerPolicy.ts`, la decisión de lápiz, dedo y mouse; `walls3d.ts`, la geometría de la vista 3D (`src/ui/View3D.tsx` la dibuja con three.js). `tools.ts` reúne todo lo que se sabe de cada herramienta (nombre, atajo,
   ayuda, si se ajusta y si elige elementos): agregar una herramienta empieza ahí.
 - `src/ui/`: componentes React. La UI solo llama al dominio y muestra sus resultados.
   - `App.tsx` coordina el estado del editor (plano con historial, selección y mensajes).
@@ -267,6 +371,14 @@ segmentos son rectos: las funciones de geometría aceptan la curvatura, pero tod
 - El ancho de las etiquetas se estima por la cantidad de caracteres, así que puede quedar algo más ancho que el texto.
 - Exportación: las etiquetas tampoco se reacomodan; los arcos se pueden exportar, pero el plano todavía no
   permite dibujarlos; las puertas abren siempre hacia el mismo lado de su línea.
+- Medir: solo un contorno cerrado simple cuenta como habitación; si a un contorno se le une otro muro, ese grupo se
+  recorre en cadena. En Medir no se desplaza la vista con un dedo (sí con dos dedos, Espacio o la rueda).
+- 3D: en uniones que no son a 90° puede haber pequeños solapes o huecos en las esquinas; puertas y ventanas
+  superpuestas en un mismo muro no se fusionan; el espesor y la altura son iguales para todos los muros; la
+  cámara no se maneja con el teclado.
+- Acciones rápidas: "Curvar" todavía no existe; una medida desbloqueada se ve igual que una bloqueada en el lienzo.
+- No se probó con un lápiz ni una tablet reales (rechazo de palma, instalación): solo con eventos simulados y
+  Chrome de escritorio.
 
 ## Lo que NO incluye
 
@@ -278,4 +390,4 @@ segmentos son rectos: las funciones de geometría aceptan la curvatura, pero tod
 - Ángulos distintos de 0°, 45° y 90° al enderezar.
 - Mover círculos, textos, puertas o ventanas a mano (las puertas y ventanas siguen a su línea).
 - Unir un trazo nuevo con líneas existentes.
-- Atajos para deshacer/rehacer (Ctrl+Z) o borrar con la tecla Supr.
+- Atajos para deshacer/rehacer (Ctrl+Z).

@@ -82,7 +82,6 @@ select:focus-visible,
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  margin-right: auto;
   min-width: 0;
 }
 .app-name {
@@ -94,6 +93,144 @@ select:focus-visible,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Modo Medir: sin panel de herramientas; el panel de medición ocupa todo el ancho bajo el lienzo. */
+.app.measuring {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'top' 'help' 'canvas' 'props';
+}
+.walk-progress {
+  margin-left: var(--space-2);
+  font-weight: 400;
+  color: var(--color-muted);
+}
+.walk-form,
+.walk-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+.walk-done p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+.walk-input,
+.walk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.text-input.big,
+.native-select.big,
+.btn.big {
+  min-height: 56px;
+  font-size: 1.25rem;
+}
+.text-input.big {
+  width: 9ch;
+}
+.btn.big {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+}
+
+/* Acciones rápidas del segmento: botones táctiles (44 px o más) con ícono, nombre y atajo. */
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.btn.quick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-size);
+}
+.btn.quick kbd,
+.btn.quick .soon {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.btn.quick.delete {
+  color: var(--color-danger);
+}
+/* En pantallas medianas el atajo queda solo en el tooltip y en aria-keyshortcuts, para caber en una fila. */
+@media (max-width: 1400px) {
+  .btn.quick kbd {
+    display: none;
+  }
+}
+
+/* Aviso de versión nueva (app instalada): abajo al centro, encima de todo. */
+.update-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius);
+  background: var(--color-surface-raised);
+  box-shadow: 0 4px 16px var(--color-shadow);
+}
+
+/* Selector de modo: control segmentado al centro (los márgenes automáticos lo centran en el espacio libre). */
+.modes {
+  display: flex;
+  flex-shrink: 0;
+  margin-inline: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.mode {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-size);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.mode:first-child {
+  border-left: 0;
+}
+.mode:hover:not(:disabled) {
+  background: var(--color-surface-raised);
+}
+/* Activo: color y además una barra inferior gruesa, para no depender solo del color. */
+.mode[data-state='on'] {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  box-shadow: inset 0 -4px 0 currentColor;
+}
+.mode:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.mode kbd,
+.mode .soon {
+  font-size: 0.75rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
 .topbar-group {
   display: flex;
   flex-wrap: wrap;
@@ -113,6 +250,31 @@ select:focus-visible,
   grid-area: canvas;
   min-height: 0;
   display: flex;
+}
+
+/* Vista 3D: ocupa el lugar del lienzo; three.js pone su canvas adentro. */
+.view3d {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-canvas);
+  touch-action: none;
+}
+.view3d canvas {
+  display: block;
+}
+.view3d-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  color: var(--color-muted);
+  text-align: center;
 }
 
 .panel {
@@ -296,7 +458,7 @@ select:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 2.25rem;
+  min-height: var(--touch-size);
   padding: 0 var(--space-2);
   border-radius: calc(var(--radius) - 2px);
   cursor: pointer;
@@ -512,6 +674,8 @@ select:focus-visible,
   height: 100%;
   touch-action: none;
   user-select: none;
+  /* iOS: sin el menú de pulsación larga. */
+  -webkit-touch-callout: none;
 }
 .seg {
   stroke: var(--color-line);
@@ -610,6 +774,21 @@ circle.hit {
 .measure-label.approx text {
   fill: var(--color-approx);
 }
+/* Muro que se mide (modo Medir): etiqueta ámbar con borde grueso, no solo otro color. */
+.measure-label.current rect {
+  fill: var(--color-accent);
+  stroke: var(--color-text);
+  stroke-width: 2px;
+  stroke-dasharray: none;
+  vector-effect: non-scaling-stroke;
+}
+.measure-label.current text {
+  fill: var(--color-accent-text);
+  font-weight: 700;
+}
+.canvas.read-only .hit {
+  cursor: pointer;
+}
 .shape {
   fill: none;
   stroke: var(--color-line);
@@ -688,16 +867,13 @@ circle.hit {
   pointer-events: none;
 }
 
-/* Pantallas anchas: una sola fila, Guardar a la derecha. Los textos se ocultan a medida que falta espacio;
-   el nombre sigue en aria-label (o en la etiqueta oculta del interruptor) y en el tooltip. Con menos de
-   1000 px la barra pasa a dos filas en vez de desbordarse. */
-@media (min-width: 1000px) {
-  .topbar,
-  .topbar-group {
-    flex-wrap: nowrap;
+/* Barra superior: nunca se fuerza a una fila. Si algo no cabe pasa a la fila siguiente en vez de taparse
+   (con menos de ~1360 px son dos filas). Los textos de los botones solo se muestran con mucho espacio; si no,
+   el nombre sigue en aria-label (o en la etiqueta oculta del interruptor) y en el tooltip. */
+@media (max-width: 2600px) {
+  .mode kbd {
+    display: none;
   }
-}
-@media (max-width: 2000px) {
   .topbar .switch .btn-text {
     position: absolute;
     width: 1px;
@@ -706,8 +882,6 @@ circle.hit {
     clip: rect(0 0 0 0);
     white-space: nowrap;
   }
-}
-@media (max-width: 1700px) {
   .topbar .btn .btn-text {
     display: none;
   }

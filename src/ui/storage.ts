@@ -4,6 +4,13 @@ import { DEFAULT_PREFERENCES, PREFERENCES_KEY, parsePreferences, serializePrefer
 import type { Preferences } from '../domain/preferences'
 import { isEmptyPlan } from '../domain/plan'
 import type { Plan } from '../domain/plan'
+import { MODE_KEY, parseMode } from '../domain/modes'
+import { parsePenOnly, PEN_ONLY_KEY } from '../domain/pointerPolicy'
+import { parseTheme, THEME_KEY } from '../domain/theme'
+import type { Theme } from '../domain/theme'
+import { parseWallSettings, WALL_SETTINGS_KEY } from '../domain/walls3d'
+import type { WallSettings } from '../domain/walls3d'
+import type { Mode } from '../domain/modes'
 import { AUTOSAVE_KEY, parseProject, serializeProject } from '../domain/project'
 
 export function loadPreferences(): Preferences {
@@ -19,6 +26,73 @@ export function savePreferences(prefs: Preferences): void {
     window.localStorage.setItem(PREFERENCES_KEY, serializePreferences(prefs))
   } catch {
     // Sin almacenamiento: las preferencias valen solo en esta visita.
+  }
+}
+
+export function loadMode(): Mode {
+  try {
+    return parseMode(window.localStorage.getItem(MODE_KEY))
+  } catch {
+    return parseMode(null)
+  }
+}
+
+export function saveMode(mode: Mode): void {
+  try {
+    window.localStorage.setItem(MODE_KEY, mode)
+  } catch {
+    // Sin almacenamiento: el modo vale solo en esta visita.
+  }
+}
+
+/** "Solo lápiz para dibujar": true, false o null si nunca se decidió. */
+export function loadPenOnly(): boolean | null {
+  try {
+    return parsePenOnly(window.localStorage.getItem(PEN_ONLY_KEY))
+  } catch {
+    return null
+  }
+}
+
+export function savePenOnly(on: boolean): void {
+  try {
+    window.localStorage.setItem(PEN_ONLY_KEY, on ? 'on' : 'off')
+  } catch {
+    // Sin almacenamiento: vale solo en esta visita.
+  }
+}
+
+/** Espesor y altura de los muros de la vista 3D (preferencia local, no viaja en el proyecto). */
+export function loadWallSettings(): WallSettings {
+  try {
+    return parseWallSettings(window.localStorage.getItem(WALL_SETTINGS_KEY))
+  } catch {
+    return parseWallSettings(null)
+  }
+}
+
+export function saveWallSettings(settings: WallSettings): void {
+  try {
+    window.localStorage.setItem(WALL_SETTINGS_KEY, JSON.stringify(settings))
+  } catch {
+    // Sin almacenamiento: vale solo en esta visita.
+  }
+}
+
+/** Tema elegido, o null si nunca se eligió. */
+export function loadTheme(): Theme | null {
+  try {
+    return parseTheme(window.localStorage.getItem(THEME_KEY))
+  } catch {
+    return null
+  }
+}
+
+export function saveTheme(theme: Theme): void {
+  try {
+    window.localStorage.setItem(THEME_KEY, theme)
+  } catch {
+    // Sin almacenamiento: vale solo en esta visita.
   }
 }
 

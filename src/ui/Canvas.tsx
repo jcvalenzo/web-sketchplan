@@ -7,6 +7,7 @@ import { classifyGesture } from '../domain/gesture'
 import { gridLabel, gridStep, snapStep, visibleGrid } from '../domain/grid'
 import type { Plan, Vec } from '../domain/plan'
 import { circleLabel, segmentLabel } from '../domain/scale'
+import { decidePointer, NO_PEN, penAfter } from '../domain/pointerPolicy'
 import { nearestPoint, pointsToMove, translatePoints } from '../domain/selection'
 import type { Selection } from '../domain/selection'
 import { dragDelta, snapPoint } from '../domain/snap'
@@ -40,6 +41,8 @@ interface CanvasProps {
   plan: Plan
   unit: DisplayUnit
   tool: Tool
+  /** Solo mirar y elegir (modo Medir): no se dibuja ni se arrastran vértices. */
+  readOnly?: boolean
   selectedId: string | null
   /** Selección múltiple (rectángulo de selección). */
   group: Selection
@@ -58,6 +61,10 @@ interface CanvasProps {
   onEditMeasure: (segmentId: string) => void
   /** Se soltó un arrastre de vértices con Seleccionar. */
   onMove: (pointIds: string[], delta: Vec) => void
+  /** "Solo lápiz para dibujar": con un dedo solo se mueve la vista. */
+  penOnly: boolean
+  /** Se apoyó un lápiz en el lienzo. */
+  onPenDetected: () => void
 }
 
 /** Lienzo SVG: dibuja el plano con la vista actual y traduce los gestos del puntero a eventos del editor. */
@@ -66,6 +73,9 @@ export function Canvas(props: CanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null)
   const hovering = useRef(false)
   const touches = useRef(new Map<number, Vec>())
+  /** Estado del lápiz (para ignorar la palma) y punteros ignorados hasta que se levanten. */
+  const pen = useRef(NO_PEN)
+  const ignored = useRef(new Set<number>())
   const gesture = useRef<ViewGesture | null>(null)
   const [stroke, setStroke] = useState<Vec[] | null>(null)
   const [altHeld, setAltHeld] = useState(false)
@@ -123,7 +133,7 @@ export function Canvas(props: CanvasProps) {
       e.stopPropagation()
       const move = tool === 'select' && grab ? pointsToMove(plan, grab, group) : null
       if (!move?.group) props.onPick(id)
-      if (move && move.pointIds.length && e.button === 0 && e.isPrimary) startMove(e, move.pointIds)
+      if (move && move.pointIds.length && e.button === 0 && e.isPrimary && !props.readOnly) startMove(e, move.pointIds)
     }
   }
 
@@ -151,8 +161,37 @@ export function Canvas(props: CanvasProps) {
     setViewport(fitBounds(contentView(planBounds(plan), BASE_VIEW, VIEW_MARGIN), size, FIT_MARGIN_PX))
   }
 
-  /** Antes que los elementos: segundo dedo (pellizco), botón central o Espacio (desplazamiento). */
+  /**
+   * Antes que los elementos: decide qué hace el puntero (ver decidePointer). Un toque de palma se ignora; un segundo
+   * dedo pellizca; un dedo con "Solo lápiz", el botón central o Espacio desplazan la vista.
+   */
   function handleDownCapture(e: PointerEvent<SVGSVGElement>) {
+    const now = e.timeStamp
+    if (e.pointerType === 'pen') {
+      pen.current = penAfter(pen.current, 'down', now)
+      // La palma pudo apoyarse antes que el lápiz: esos dedos dejan de contar y se cancela lo que empezaron.
+      if (touches.current.size) {
+        for (const id of touches.current.keys()) ignored.current.add(id)
+        touches.current.clear()
+        gesture.current = null
+        setDrag(null)
+        setStroke(null)
+      }
+      props.onPenDetected()
+    }
+    const decision = decidePointer({
+      pointerType: e.pointerType,
+      pen: pen.current,
+      now,
+      penOnly: props.penOnly,
+      touches: touches.current.size,
+    })
+    if (decision === 'ignore') {
+      ignored.current.add(e.pointerId)
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     const s = localPoint(e.currentTarget, e)
     if (e.pointerType === 'touch') touches.current.set(e.pointerId, s)
     if (touches.current.size === 2) {
@@ -160,7 +199,7 @@ export function Canvas(props: CanvasProps) {
       gesture.current = { kind: 'pinch', start: viewport, from: [a, b] }
       setStroke(null)
       setDrag(null)
-    } else if (e.button === 1 || (e.button === 0 && spaceHeld)) {
+    } else if (decision === 'navigate' || e.button === 1 || (e.button === 0 && spaceHeld)) {
       gesture.current = { kind: 'pan', start: viewport, from: s }
     } else {
       return
@@ -171,13 +210,14 @@ export function Canvas(props: CanvasProps) {
   }
 
   function handleDown(e: PointerEvent<SVGSVGElement>) {
-    if (!e.isPrimary || e.button !== 0) return
+    if (!e.isPrimary || e.button !== 0 || props.readOnly) return
     e.currentTarget.setPointerCapture(e.pointerId)
     setAltHeld(e.altKey)
     setStroke([screenToWorld(viewport, localPoint(e.currentTarget, e))])
   }
 
   function handleMove(e: PointerEvent<SVGSVGElement>) {
+    if (ignored.current.has(e.pointerId)) return
     const s = localPoint(e.currentTarget, e)
     if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, s)
     const g = gesture.current
@@ -199,8 +239,15 @@ export function Canvas(props: CanvasProps) {
     }
   }
 
-  function handleUp(e: PointerEvent<SVGSVGElement>) {
+  /** Al levantar o perder un puntero: deja de ignorarlo y, si es el lápiz, empieza la ventana de rechazo de palma. Devuelve si estaba ignorado. */
+  function release(e: PointerEvent<SVGSVGElement>): boolean {
+    if (e.pointerType === 'pen') pen.current = penAfter(pen.current, 'up', e.timeStamp)
     touches.current.delete(e.pointerId)
+    return ignored.current.delete(e.pointerId)
+  }
+
+  function handleUp(e: PointerEvent<SVGSVGElement>) {
+    if (release(e)) return
     if (gesture.current?.kind === 'move') {
       gesture.current = null
       setDrag(null)
@@ -219,7 +266,7 @@ export function Canvas(props: CanvasProps) {
   }
 
   function handleCancel(e: PointerEvent<SVGSVGElement>) {
-    touches.current.delete(e.pointerId)
+    if (release(e)) return
     gesture.current = null
     setStroke(null)
     setDrag(null)
@@ -229,7 +276,7 @@ export function Canvas(props: CanvasProps) {
     <div className="canvas-wrap">
       <svg
         ref={svgRef}
-        className={spaceHeld ? `canvas tool-${tool} panning` : `canvas tool-${tool}`}
+        className={`canvas tool-${tool}${props.readOnly ? ' read-only' : ''}${spaceHeld ? ' panning' : ''}`}
         viewBox={`${viewport.x} ${viewport.y} ${viewW} ${viewH}`}
         style={{ '--zoom': viewport.zoom } as CSSProperties}
         preserveAspectRatio="xMinYMin meet"
@@ -238,6 +285,8 @@ export function Canvas(props: CanvasProps) {
         onPointerMove={handleMove}
         onPointerUp={handleUp}
         onPointerCancel={handleCancel}
+        // Sin menú contextual: en pantallas táctiles una pulsación larga lo abriría sobre el dibujo.
+        onContextMenu={(e) => e.preventDefault()}
         onPointerEnter={() => (hovering.current = true)}
         onPointerLeave={() => (hovering.current = false)}
       >
@@ -324,13 +373,16 @@ export function Canvas(props: CanvasProps) {
         {plan.segments.map((s) => {
           const a = byId.get(s.start)
           const b = byId.get(s.end)
-          const text = segmentLabel(shown, s.id, unit)
+          const current = !!props.readOnly && s.id === selectedId
+          // El muro que se mide siempre lleva etiqueta: "?" si todavía no hay escala para estimarlo.
+          const text = segmentLabel(shown, s.id, unit) ?? (current ? '?' : null)
           if (!a || !b || text === null) return null
           return (
             <MeasureLabel
               key={s.id}
               text={text}
               approx={s.measure === undefined}
+              current={current}
               a={a}
               b={b}
               unitsPerPx={unitsPerPx}

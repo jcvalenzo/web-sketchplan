@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>SketchPlan</title>
+  <!-- Fondo a sangre (sirve como ícono "maskable"); el dibujo queda dentro del 70 % central. -->
+  <rect width="512" height="512" fill="#0a1020"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 26)">
+    <!-- Planta en L con una puerta (hueco) -->
+    <path d="M150 150 H362 V280 H270 V362 H150 V270" stroke="#f2f5fa" stroke-width="22"/>
+    <path d="M150 230 V170" stroke="#f2f5fa" stroke-width="22"/>
+    <!-- Cota en ámbar -->
+    <path d="M150 112 H362 M150 98 V126 M362 98 V126" stroke="#f5a524" stroke-width="14"/>
+  </g>
+</svg>
